@@ -1,0 +1,276 @@
+:root {
+    --primary: #003a8f;
+    --secondary: #0056b3;
+    --bg: #f4f6f9;
+    --text: #1f2937;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+}
+
+/* HEADER */
+/* ===== HEADER FIX ===== */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: #0a58ca;
+    color: white;
+}
+
+.header-left h1 {
+    margin: 0;
+    font-size: 36px;   /* ⬅ TATA MOTORS */
+    font-weight: 700;
+}
+
+.header-left span {
+    font-size: 18px;   /* ⬅ Live Schedule Board */
+    opacity: 0.9;
+}
+
+
+.header-center {
+    text-align: center;
+}
+
+#clock {
+    font-size: 34px;
+    font-weight: 700;
+}
+
+#date {
+    font-size: 18px;
+}
+
+
+.header-right form {
+    display: fle
+}
+
+/* BOARD */
+.board {
+    padding: 30px 40px;
+}
+
+.board h2 {
+    margin-bottom: 20px;
+    font-size: 26px;
+}
+
+/* TABLE */
+.schedule-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 15px 30px rgba(0,0,0,0.1);
+}
+
+.schedule-table thead {
+    background: #f1f5f9;
+}
+
+.schedule-table th {
+    padding: 18px;
+    font-size: 15px;
+    text-align: left;
+}
+
+.schedule-table td {
+    padding: 18px;
+    font-size: 16px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.time-cell {
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+}
+
+.program {
+    font-weight: 600;
+}
+
+.room, .faculty {
+    color: #374151;
+}
+
+.schedule-table tr:hover {
+    background: #f8fafc;
+}
+
+/* EMPTY */
+.empty {
+    padding: 40px;
+    background: white;
+    text-align: center;
+    font-size: 18px;
+    border-radius: 14px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+}
+
+/* FOOTER */
+
+
+.btn.admin {
+    background: var(--primary);
+    color: white;
+}
+
+.btn.fullscreen {
+    background: white;
+    border: 2px solid var(--primary);
+    color: var(--primary);
+}
+/* FACULTY + PROGRESS */
+.faculty-cell {
+    min-width: 260px;
+}
+
+.faculty-name {
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.progress-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.progress-bar {
+    flex: 1;
+    height: 8px;
+    background: #e5e7eb;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #16a34a);
+    transition: width 0.6s ease;
+}
+
+.progress-text {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* STATES */
+.progress-yet {
+    color: #6b7280;
+}
+
+.progress-running {
+    color: #2563eb;
+}
+
+.progress-done {
+    color: #16a34a;
+}
+/* ===== ROUND BUTTONS (Live View + Fullscreen) ===== */
+
+.header-right {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.round-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #0a58ca;
+    color: #0a58ca;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.round-btn:hover {
+    background: #0a58ca;
+    color: #fff;
+}
+
+/* ===== FOOTER ACTION BUTTONS ===== */
+
+.footer-actions {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    padding: 14px;
+}
+
+/* PERFECT ROUND BUTTON */
+.round-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: white;
+    border: 2px solid #0a58ca;
+    color: #0a58ca;
+    font-size: 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.round-btn:hover {
+    background: #0a58ca;
+    color: #fff;
+}
+
+/* ===== COMMON BUTTON STYLE (FIX) ===== */
+.btn {
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: 600;
+
+    background: white;
+    color: var(--primary);
+
+    border: 2px solid var(--primary);
+    border-radius: 10px;
+
+    cursor: pointer;
+    text-decoration: none;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn:hover {
+    background: var(--primary);
+    color: white;
+}
+.footer {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    padding: 14px;
+}

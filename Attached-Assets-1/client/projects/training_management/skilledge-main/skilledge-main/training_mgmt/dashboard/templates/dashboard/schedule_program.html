@@ -1,0 +1,204 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Schedule Trainings for {{ program.name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h2>Schedule Trainings for Program: <span class="text-primary">{{ program.name }}</span></h2>
+  <form id="batchScheduleForm">
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Training</th>
+            <th>Date</th>
+            <th>Start Time</th>
+            <th>Duration (hrs)</th>
+            <th>Faculty</th>
+            <th>Hall</th>
+            <th>Students</th>
+            <th>Equipment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for training in trainings %}
+          <tr>
+            <td>{{ training.training_name }}<input type="hidden" name="training_id" value="{{ training.id }}"></td>
+            <td><input type="date" class="form-control" name="date" required></td>
+            <td><input type="time" class="form-control" name="start_time" required></td>
+            <td><input type="number" class="form-control" name="duration" min="1" max="8" value="1" required></td>
+            <td>
+              <select class="form-select" name="faculty_id" required>
+                <option value="">Select Faculty</option>
+                {% for f in faculty %}
+                <option value="{{ f.id }}">{{ f.name }} ({{ f.faculty_dept }})</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select class="form-select" name="hall_id" required>
+                <option value="">Select Hall</option>
+                {% for h in halls %}
+                <option value="{{ h.id }}">{{ h.name }} (Capacity: {{ h.capacity }})</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input type="number" class="form-control" name="students" min="1" required></td>
+            <td><input type="text" class="form-control" name="equipment"></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="text-end">
+      <button type="submit" class="btn btn-primary">Save All Schedules</button>
+      <a href="{% url 'dashboard:dashboard-home' %}" class="btn btn-secondary ms-2">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const DASHBOARD_HOME_URL = "{% url 'dashboard:dashboard-home' %}";
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Prefill schedule form fields if editing
+  const programId = parseInt('{{ program.id }}');
+  fetch(`/api/schedules/?program_id=${programId}`)
+    .then(response => response.json())
+    .then(schedules => {
+      const scheduleMap = {};
+      schedules.forEach(s => {
+        if (s.program_id == programId && s.training_id) {
+          scheduleMap[s.training_id] = s;
+        }
+      });
+      document.querySelectorAll('tbody tr').forEach(row => {
+        const trainingId = row.querySelector("[name='training_id']").value;
+        const sched = scheduleMap[trainingId];
+        if (sched) {
+          row.querySelector("[name='date']").value = sched.date || '';
+          row.querySelector("[name='start_time']").value = sched.start_time || '';
+          row.querySelector("[name='duration']").value = sched.duration || '';
+          row.querySelector("[name='faculty_id']").value = sched.faculty_id || '';
+          row.querySelector("[name='hall_id']").value = sched.hall_id || '';
+          row.querySelector("[name='students']").value = sched.students || '';
+          row.querySelector("[name='equipment']").value = sched.equipment || '';
+        }
+      });
+    })
+    .catch(error => {
+      console.error('Error loading schedules:', error);
+      showToast('Error loading existing schedules', 'error');
+    });
+
+  // Add validation for student count vs hall capacity
+  document.querySelectorAll('select[name="hall_id"]').forEach(select => {
+    select.addEventListener('change', function() {
+      const row = this.closest('tr');
+      const studentsInput = row.querySelector('input[name="students"]');
+      const hallOption = this.options[this.selectedIndex];
+      const capacity = parseInt(hallOption.text.match(/Capacity: (\d+)/)[1]);
+      studentsInput.max = capacity;
+      if (parseInt(studentsInput.value) > capacity) {
+        studentsInput.value = capacity;
+        showToast(`Maximum capacity for this hall is ${capacity} students`, 'warning');
+      }
+    });
+  });
+});
+
+document.getElementById('batchScheduleForm').onsubmit = async function(e) {
+  e.preventDefault();
+  
+  // Validate all required fields
+  const rows = Array.from(this.querySelectorAll('tbody tr'));
+  const invalidRows = rows.filter(row => {
+    const requiredFields = row.querySelectorAll('[required]');
+    return Array.from(requiredFields).some(field => !field.value);
+  });
+  
+  if (invalidRows.length > 0) {
+    showToast('Please fill in all required fields', 'error');
+    return;
+  }
+  
+  const programId = parseInt('{{ program.id }}');
+  const schedules = rows.map(row => {
+    const get = name => row.querySelector(`[name='${name}']`).value;
+    return {
+      program_id: programId,
+      training_id: row.querySelector("[name='training_id']").value,
+      date: get('date'),
+      start_time: get('start_time'),
+      duration: get('duration'),
+      faculty_id: get('faculty_id'),
+      hall_id: get('hall_id'),
+      students: get('students'),
+      equipment: get('equipment'),
+      status: 'Planned'
+    };
+  });
+
+  try {
+    const res = await fetch('/api/schedules/batch/', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      body: JSON.stringify({ schedules })
+    });
+    
+    const result = await res.json();
+    if (result.success) {
+      showToast('Schedules saved successfully!', 'success');
+      setTimeout(() => window.location.href = DASHBOARD_HOME_URL, 1500);
+    } else {
+      showToast(result.error || 'Error saving schedules', 'error');
+    }
+  } catch (error) {
+    console.error('Error saving schedules:', error);
+    showToast('Error saving schedules: ' + error.message, 'error');
+  }
+};
+
+// Helper function to get CSRF token
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
+    }
+  }
+  return cookieValue;
+}
+
+// Helper function to show toast messages
+function showToast(message, type = 'info') {
+  const toast = document.createElement('div');
+  toast.className = `toast align-items-center text-white bg-${type} border-0 position-fixed top-0 end-0 m-3`;
+  toast.setAttribute('role', 'alert');
+  toast.setAttribute('aria-live', 'assertive');
+  toast.setAttribute('aria-atomic', 'true');
+  
+  toast.innerHTML = `
+    <div class="d-flex">
+      <div class="toast-body">${message}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  `;
+  
+  document.body.appendChild(toast);
+  const bsToast = new bootstrap.Toast(toast);
+  bsToast.show();
+  
+  toast.addEventListener('hidden.bs.toast', () => {
+    document.body.removeChild(toast);
+  });
+}
+</script>
+{% endblock %} 

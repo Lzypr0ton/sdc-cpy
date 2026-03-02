@@ -1,0 +1,402 @@
+{% load static %}
+
+<div id="multifilter-container" class="multifilter-container">
+    <div class="multifilter-header d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Advanced Filters</h5>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="toggleMultifilter">
+            <i class="fas fa-filter"></i> Toggle Filters
+        </button>
+    </div>
+    
+    <div id="multifilter-content" class="multifilter-content" style="display: none;">
+        <div id="filterGroups" class="filter-groups">
+            <!-- Filter groups will be dynamically added here -->
+        </div>
+        
+        <div class="mt-3">
+            <button type="button" class="btn btn-primary btn-sm" id="addFilterGroup">
+                <i class="fas fa-plus"></i> Add Filter Group
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm ms-2" id="applyMultifilter">
+                Apply Filters
+            </button>
+            <button type="button" class="btn btn-outline-danger btn-sm ms-2" id="clearMultifilter">
+                Clear All
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+.multifilter-container {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.filter-group {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.filter-group-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.filter-condition {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.filter-condition select,
+.filter-condition input {
+    min-width: 150px;
+}
+
+.filter-condition .btn-remove {
+    color: #dc3545;
+    padding: 0.25rem 0.5rem;
+}
+
+.filter-group .btn-add-condition {
+    color: #0d6efd;
+    padding: 0.25rem 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.filter-group .btn-remove-group {
+    color: #dc3545;
+    padding: 0.25rem 0.5rem;
+}
+
+@media (max-width: 768px) {
+    .filter-condition {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .filter-condition select,
+    .filter-condition input {
+        width: 100%;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterFields = [
+        { name: 'program', label: 'Program', type: 'select', options: [] },
+        { name: 'training_name', label: 'Training Name', type: 'select', options: [] },
+        { name: 'faculty', label: 'Faculty', type: 'select', options: [] },
+        { name: 'hall', label: 'Hall', type: 'select', options: [] },
+        { name: 'date', label: 'Date', type: 'date' },
+        { name: 'status', label: 'Status', type: 'select', options: [
+            { label: 'Planned', value: 'Planned' },
+            { label: 'Completed', value: 'Completed' },
+            { label: 'Cancelled', value: 'Cancelled' },
+            { label: 'Incomplete', value: 'Incomplete' },
+            { label: 'Postponed', value: 'Postponed' }
+        ]}
+    ];
+
+    // Initialize filter state
+    let filterState = {
+        groups: [{
+            conditions: [],
+            operator: 'AND'
+        }]
+    };
+
+    // Toggle filter visibility
+    document.getElementById('toggleMultifilter').addEventListener('click', function() {
+        const content = document.getElementById('multifilter-content');
+        content.style.display = content.style.display === 'none' ? 'block' : 'none';
+    });
+
+    // Add filter group
+    document.getElementById('addFilterGroup').addEventListener('click', function() {
+        filterState.groups.push({
+            conditions: [],
+            operator: 'AND'
+        });
+        renderFilterGroups();
+    });
+
+    // Apply filters
+    document.getElementById('applyMultifilter').addEventListener('click', function() {
+        // Convert filter state to the format expected by your existing filter logic
+        const activeFilters = convertFilterStateToActiveFilters(filterState);
+        
+        // Update the global activeFilters object
+        Object.assign(window.activeFilters, activeFilters);
+        
+        // Trigger the existing filter update
+        currentPage = 1;
+        updateScheduleTable(allSchedules);
+        
+        // Show clear filters button
+        document.getElementById('clearFiltersRow').style.display = '';
+    });
+
+    // Clear all filters
+    document.getElementById('clearMultifilter').addEventListener('click', function() {
+        filterState = {
+            groups: [{
+                conditions: [],
+                operator: 'AND'
+            }]
+        };
+        renderFilterGroups();
+        
+        // Clear existing filters
+        window.activeFilters = {
+            status: null,
+            facultyId: null,
+            facultyName: null,
+            hall: null
+        };
+        
+        // Update table
+        currentPage = 1;
+        updateScheduleTable(allSchedules);
+        
+        // Hide clear filters button
+        document.getElementById('clearFiltersRow').style.display = 'none';
+    });
+
+    function renderFilterGroups() {
+        const container = document.getElementById('filterGroups');
+        container.innerHTML = '';
+
+        filterState.groups.forEach((group, groupIndex) => {
+            const groupElement = document.createElement('div');
+            groupElement.className = 'filter-group';
+            groupElement.innerHTML = `
+                <div class="filter-group-header">
+                    <select class="form-select form-select-sm" style="width: auto;">
+                        <option value="AND" ${group.operator === 'AND' ? 'selected' : ''}>AND</option>
+                        <option value="OR" ${group.operator === 'OR' ? 'selected' : ''}>OR</option>
+                    </select>
+                    ${filterState.groups.length > 1 ? `
+                        <button type="button" class="btn btn-sm btn-remove-group">
+                            <i class="fas fa-times"></i> Remove Group
+                        </button>
+                    ` : ''}
+                </div>
+                <div class="filter-conditions"></div>
+                <button type="button" class="btn btn-sm btn-add-condition">
+                    <i class="fas fa-plus"></i> Add Condition
+                </button>
+            `;
+
+            // Add event listeners
+            const operatorSelect = groupElement.querySelector('select');
+            operatorSelect.addEventListener('change', (e) => {
+                filterState.groups[groupIndex].operator = e.target.value;
+            });
+
+            if (filterState.groups.length > 1) {
+                const removeBtn = groupElement.querySelector('.btn-remove-group');
+                removeBtn.addEventListener('click', () => {
+                    filterState.groups.splice(groupIndex, 1);
+                    renderFilterGroups();
+                });
+            }
+
+            const addConditionBtn = groupElement.querySelector('.btn-add-condition');
+            addConditionBtn.addEventListener('click', () => {
+                addFilterCondition(groupIndex);
+            });
+
+            const conditionsContainer = groupElement.querySelector('.filter-conditions');
+            group.conditions.forEach((condition, conditionIndex) => {
+                conditionsContainer.appendChild(createConditionElement(groupIndex, conditionIndex, condition));
+            });
+
+            container.appendChild(groupElement);
+        });
+    }
+
+    function createConditionElement(groupIndex, conditionIndex, condition) {
+        const div = document.createElement('div');
+        div.className = 'filter-condition';
+        
+        // Field select
+        const fieldSelect = document.createElement('select');
+        fieldSelect.className = 'form-select form-select-sm';
+        filterFields.forEach(field => {
+            const option = document.createElement('option');
+            option.value = field.name;
+            option.textContent = field.label;
+            option.selected = field.name === condition.field;
+            fieldSelect.appendChild(option);
+        });
+        
+        // Operator select
+        const operatorSelect = document.createElement('select');
+        operatorSelect.className = 'form-select form-select-sm';
+        const operators = [
+            { value: 'equals', label: 'Equals' },
+            { value: 'contains', label: 'Contains' },
+            { value: 'startsWith', label: 'Starts with' },
+            { value: 'endsWith', label: 'Ends with' },
+            { value: 'greaterThan', label: 'Greater than' },
+            { value: 'lessThan', label: 'Less than' },
+            { value: 'between', label: 'Between' }
+        ];
+        operators.forEach(op => {
+            const option = document.createElement('option');
+            option.value = op.value;
+            option.textContent = op.label;
+            option.selected = op.value === condition.operator;
+            operatorSelect.appendChild(option);
+        });
+        
+        // Value input
+        const valueInput = document.createElement('input');
+        valueInput.type = 'text';
+        valueInput.className = 'form-control form-control-sm';
+        valueInput.value = condition.value || '';
+        valueInput.placeholder = 'Value';
+        
+        // Remove button
+        const removeBtn = document.createElement('button');
+        removeBtn.className = 'btn btn-sm btn-remove';
+        removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+        
+        div.appendChild(fieldSelect);
+        div.appendChild(operatorSelect);
+        div.appendChild(valueInput);
+        div.appendChild(removeBtn);
+        
+        // Add event listeners
+        fieldSelect.addEventListener('change', (e) => {
+            filterState.groups[groupIndex].conditions[conditionIndex].field = e.target.value;
+        });
+        
+        operatorSelect.addEventListener('change', (e) => {
+            filterState.groups[groupIndex].conditions[conditionIndex].operator = e.target.value;
+            if (e.target.value === 'between') {
+                // Add second value input for 'between' operator
+                if (!div.querySelector('.value2-input')) {
+                    const value2Input = document.createElement('input');
+                    value2Input.type = 'text';
+                    value2Input.className = 'form-control form-control-sm value2-input';
+                    value2Input.placeholder = 'Second value';
+                    value2Input.value = condition.value2 || '';
+                    div.insertBefore(value2Input, removeBtn);
+                    
+                    value2Input.addEventListener('change', (e) => {
+                        filterState.groups[groupIndex].conditions[conditionIndex].value2 = e.target.value;
+                    });
+                }
+            } else {
+                // Remove second value input if it exists
+                const value2Input = div.querySelector('.value2-input');
+                if (value2Input) {
+                    value2Input.remove();
+                }
+            }
+        });
+        
+        valueInput.addEventListener('change', (e) => {
+            filterState.groups[groupIndex].conditions[conditionIndex].value = e.target.value;
+        });
+        
+        removeBtn.addEventListener('click', () => {
+            filterState.groups[groupIndex].conditions.splice(conditionIndex, 1);
+            renderFilterGroups();
+        });
+        
+        return div;
+    }
+
+    function addFilterCondition(groupIndex) {
+        filterState.groups[groupIndex].conditions.push({
+            field: filterFields[0].name,
+            operator: 'equals',
+            value: ''
+        });
+        renderFilterGroups();
+    }
+
+    function convertFilterStateToActiveFilters(filterState) {
+        const activeFilters = {
+            status: null,
+            facultyId: null,
+            facultyName: null,
+            hall: null,
+            program: null,
+            training_name: null,
+            date: null
+        };
+
+        // Process each group
+        filterState.groups.forEach(group => {
+            const conditions = group.conditions.filter(c => c.value || c.value2);
+            
+            conditions.forEach(condition => {
+                switch (condition.field) {
+                    case 'status':
+                        if (condition.operator === 'equals') {
+                            activeFilters.status = condition.value;
+                        }
+                        break;
+                    case 'faculty':
+                        if (condition.operator === 'equals') {
+                            // You'll need to map faculty name to ID here
+                            const faculty = allFaculty.find(f => f.name === condition.value);
+                            if (faculty) {
+                                activeFilters.facultyId = faculty.id;
+                                activeFilters.facultyName = faculty.name;
+                            }
+                        }
+                        break;
+                    case 'hall':
+                        if (condition.operator === 'equals') {
+                            activeFilters.hall = condition.value;
+                        }
+                        break;
+                    case 'program':
+                        if (condition.operator === 'equals') {
+                            activeFilters.program = condition.value;
+                        }
+                        break;
+                    case 'training_name':
+                        if (condition.operator === 'equals') {
+                            activeFilters.training_name = condition.value;
+                        }
+                        break;
+                    case 'date':
+                        if (condition.operator === 'equals') {
+                            activeFilters.date = condition.value;
+                        } else if (condition.operator === 'between') {
+                            // Handle date range
+                            activeFilters.dateRange = {
+                                start: condition.value,
+                                end: condition.value2
+                            };
+                        }
+                        break;
+                }
+            });
+        });
+
+        return activeFilters;
+    }
+
+    // Initial render
+    renderFilterGroups();
+});
+</script> 

@@ -1,0 +1,770 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ program.name }} - Details{% endblock %}
+
+{% block content %}
+<style>
+.tata-blue-btn {
+    background-color: #0066CC !important;
+    color: #fff !important;
+    border: none !important;
+}
+.tata-blue-btn:hover, .tata-blue-btn:focus {
+    background-color: #005bb5 !important;
+    color: #fff !important;
+}
+.card-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+#programForm .input-group .form-control {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+#programForm .input-group .btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.faculty-member {
+    background: #f8f9fa;
+}
+#facultyList .faculty-member h6 {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+#facultyList .faculty-member small {
+    font-size: 0.95rem;
+}
+#facultyList .btn-warning {
+    background: #ffc107;
+    border: none;
+    color: #222;
+}
+#facultyList .btn-danger {
+    background: #dc3545;
+    border: none;
+}
+#facultyList .btn-outline-danger, #facultyList .btn-outline-secondary {
+    padding: 0.2rem 0.7rem;
+    font-size: 0.95rem;
+}
+#facultyList .inline-confirm {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+}
+</style>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>{{ program.name }}</h2>
+        <a href="{% url 'dashboard:all_programs' %}" class="btn btn-secondary" style="margin-left: 1rem;">
+            <i class="fas fa-arrow-left"></i> Back to Programs
+        </a>
+    </div>
+
+    <!-- Program Details -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Program Details</h5>
+                    <form id="programForm">
+                        <!-- Program Name with Edit functionality -->
+                        <div class="mb-3">
+                            <label class="form-label">Program Name</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="programName" value="{{ program.name }}" readonly>
+                                <button type="button" class="btn btn-outline-secondary" id="editProgramNameBtn" onclick="enableProgramNameEdit()">Edit</button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Content</label>
+                            <textarea class="form-control" id="programContent" rows="3" placeholder="Enter content...">{% if program.description %}{{ program.description }}{% endif %}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Category</label>
+                            <div class="input-group">
+                                <select class="form-select" id="programCategory">
+                                    <option value="SHE" {% if program.category == 'SHE' %}selected{% endif %}>SHE</option>
+                                    <option value="CB" {% if program.category == 'CB' %}selected{% endif %}>CB</option>
+                                    <option value="F&T" {% if program.category == 'F&T' %}selected{% endif %}>F&T</option>
+                                    <option value="Induction" {% if program.category == 'Induction' %}selected{% endif %}>Induction</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="button" class="btn tata-blue-btn" id="saveProgramBtn" onclick="updateProgram()">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Faculty Members</h5>
+                    {% if trainings %}
+                        {% for training in trainings %}
+                            <!-- Faculty List and Add Faculty Button for each training -->
+                            <div id="facultyList-{{ training.id }}">
+                                {% for faculty in training.faculty.all %}
+                                    <div class="faculty-member d-flex justify-content-between align-items-center mb-2" id="faculty-{{ faculty.id }}">
+                                        <div>
+                                            <h6 class="mb-1 faculty-name">{{ faculty.name }}</h6>
+                                            <small class="text-muted faculty-dept">{{ faculty.faculty_dept|default:'-' }}</small>
+                                            {% if faculty.faculty_t_no %}
+                                            <br><small class="text-muted faculty-tno">T. No: {{ faculty.faculty_t_no }}</small>
+                                            {% endif %}
+                                        </div>
+                                        <div class="d-flex gap-2 faculty-action-btns" id="faculty-action-btns-{{ faculty.id }}">
+                                            <button class="btn btn-sm btn-outline-primary edit-faculty-btn" data-faculty-id="{{ faculty.id }}" data-training-id="{{ training.id }}">Edit</button>
+                                            <button class="btn btn-sm btn-outline-danger delete-faculty-btn" data-faculty-id="{{ faculty.id }}" data-training-id="{{ training.id }}" data-faculty-name="{{ faculty.name }}">Delete</button>
+                                        </div>
+                                        <span class="inline-confirm" id="faculty-confirm-{{ faculty.id }}" style="display:none;">
+                                            <button class="btn btn-sm btn-outline-danger me-1 confirm-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Confirm</button>
+                                            <button class="btn btn-sm btn-outline-secondary cancel-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Cancel</button>
+                                        </span>
+                                    </div>
+                                {% empty %}
+                                    <div class="text-muted">No faculty members assigned to this training.</div>
+                                {% endfor %}
+                                <button class="btn btn-success mt-3 add-faculty-btn" data-training-id="{{ training.id }}">
+                                    <i class="fas fa-plus"></i> Add Faculty Member
+                                </button>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <!-- Single training object -->
+                        <div id="facultyList-{{ training.id }}">
+                            {% for faculty in training.faculty.all %}
+                                <div class="faculty-member d-flex justify-content-between align-items-center mb-2" id="faculty-{{ faculty.id }}">
+                                    <div>
+                                        <h6 class="mb-1 faculty-name">{{ faculty.name }}</h6>
+                                        <small class="text-muted faculty-dept">{{ faculty.faculty_dept|default:'-' }}</small>
+                                        {% if faculty.faculty_t_no %}
+                                        <br><small class="text-muted faculty-tno">T. No: {{ faculty.faculty_t_no }}</small>
+                                        {% endif %}
+                                    </div>
+                                    <div class="d-flex gap-2 faculty-action-btns" id="faculty-action-btns-{{ faculty.id }}">
+                                        <button class="btn btn-sm btn-outline-primary edit-faculty-btn" data-faculty-id="{{ faculty.id }}" data-training-id="{{ training.id }}">Edit</button>
+                                        <button class="btn btn-sm btn-outline-danger delete-faculty-btn" data-faculty-id="{{ faculty.id }}" data-training-id="{{ training.id }}" data-faculty-name="{{ faculty.name }}">Delete</button>
+                                    </div>
+                                    <span class="inline-confirm" id="faculty-confirm-{{ faculty.id }}" style="display:none;">
+                                        <button class="btn btn-sm btn-outline-danger me-1 confirm-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Confirm</button>
+                                        <button class="btn btn-sm btn-outline-secondary cancel-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Cancel</button>
+                                    </span>
+                                </div>
+                            {% empty %}
+                                <div class="text-muted">No faculty members assigned to this training.</div>
+                            {% endfor %}
+                            <button class="btn btn-success mt-3 add-faculty-btn" data-training-id="{{ training.id }}">
+                                <i class="fas fa-plus"></i> Add Faculty Member
+                            </button>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update schedule display -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Program Schedules</h5>
+        </div>
+        <div class="card-body">
+            {% if schedules %}
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Start Date</th>
+                                <th>End Date</th>
+                                <th>Location</th>
+                                <th>Faculty</th>
+                                <th>Department</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for schedule in schedules %}
+                            <tr>
+                                <td>{{ schedule.start_date|date:"d M Y" }}</td>
+                                <td>{{ schedule.end_date|date:"d M Y" }}</td>
+                                <td>{{ schedule.location }}</td>
+                                <td>
+                                    {% if schedule.training %}
+                                        {% for faculty in schedule.training.faculty.all %}
+                                            {{ faculty.name }}{% if not forloop.last %}, {% endif %}
+                                        {% empty %}
+                                            <span class="text-muted">No faculty</span>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">No training</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if schedule.training %}
+                                        {% for faculty in schedule.training.faculty.all %}
+                                            {{ faculty.faculty_dept }}{% if not forloop.last %}, {% endif %}
+                                        {% empty %}
+                                            <span class="text-muted">-</span>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p>No schedules found for this program.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Add Faculty Modal -->
+<div class="modal fade" id="addFacultyModal" tabindex="-1" aria-labelledby="addFacultyModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addFacultyModalLabel">Add Faculty Member</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addFacultyForm">
+                    <input type="hidden" name="training_id" id="trainingIdInput">
+                    <div class="mb-3">
+                        <label for="facultyName" class="form-label">Faculty Name</label>
+                        <input type="text" class="form-control" id="facultyName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="facultyTNo" class="form-label">Faculty T. No</label>
+                        <input type="text" class="form-control" id="facultyTNo" name="faculty_t_no">
+                    </div>
+                    <div class="mb-3">
+                        <label for="facultyDept" class="form-label">Faculty Department</label>
+                        <input type="text" class="form-control" id="facultyDept" name="faculty_dept">
+                    </div>
+                    <div class="text-end">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add Faculty</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+  <div id="toastMsg" class="toast align-items-center text-bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="toastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const programId = '{{ program.id }}';
+
+// Helper function to safely add event listeners
+function safeAddEventListener(selector, event, handler) {
+    const element = document.querySelector(selector);
+    if (element && element.isConnected) {
+        element.addEventListener(event, handler);
+    }
+}
+
+// Helper function to safely add event listeners to multiple elements
+function safeAddEventListeners(selector, event, handler) {
+    document.querySelectorAll(selector).forEach(element => {
+        if (element && element.isConnected) {
+            element.addEventListener(event, handler);
+        }
+    });
+}
+
+function enableProgramNameEdit() {
+    const nameInput = document.getElementById('programName');
+    if (nameInput) {
+        nameInput.removeAttribute('readonly');
+        nameInput.focus();
+    }
+}
+
+// Replace updateProgram and event listener with robust async/await version
+async function updateProgramAsync(e) {
+    if (e) e.preventDefault();
+    const saveButton = document.getElementById('saveProgramBtn');
+    if (!saveButton) return;
+    const originalText = saveButton.innerHTML;
+    saveButton.disabled = true;
+    saveButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+    try {
+        const data = {
+            name: document.getElementById('programName').value,
+            description: document.getElementById('programContent').value,
+            category: document.getElementById('programCategory').value
+        };
+        const response = await fetch(`/programs/${programId}/update/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify(data)
+        });
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        const result = await response.json();
+        if (result.success) {
+            showToast('Program updated successfully!', true);
+            if (result.program) {
+                document.getElementById('programName').value = result.program.name;
+                document.getElementById('programContent').value = result.program.description || '';
+                document.getElementById('programCategory').value = result.program.category || 'SHE';
+            }
+        } else {
+            throw new Error(result.error || 'Failed to update program');
+        }
+    } catch (error) {
+        console.error('Error updating program:', error);
+        showToast('Error updating program: ' + error.message, false);
+    } finally {
+        saveButton.disabled = false;
+        saveButton.innerHTML = originalText;
+    }
+}
+
+function showToast(message, isSuccess=true, duration=3000) {
+    const toastMsg = document.getElementById('toastMsg');
+    const toastBody = document.getElementById('toastBody');
+    toastBody.textContent = message;
+    toastMsg.classList.remove('text-bg-primary', 'text-bg-danger', 'text-bg-success');
+    toastMsg.classList.add(isSuccess ? 'text-bg-success' : 'text-bg-danger');
+    const toast = new bootstrap.Toast(toastMsg, {
+        delay: duration
+    });
+    toast.show();
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Helper: Attach faculty action listeners for a given training
+function attachFacultyActionListeners(trainingId) {
+    // Add Faculty
+    document.querySelectorAll(`.add-faculty-btn[data-training-id='${trainingId}']`).forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const form = document.querySelector(`.addFacultyForm[data-training-id='${trainingId}']`);
+            if (form) form.style.display = form.style.display === 'none' ? '' : 'none';
+        });
+    });
+    // Edit Faculty
+    document.querySelectorAll(`.edit-faculty-btn[data-training-id='${trainingId}']`).forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const facultyDiv = document.getElementById('faculty-' + facultyId);
+            if (!facultyDiv) return;
+            const nameEl = facultyDiv.querySelector('.faculty-name');
+            const deptEl = facultyDiv.querySelector('.faculty-dept');
+            const tnoEl = facultyDiv.querySelector('.faculty-tno');
+            const currentName = nameEl ? nameEl.textContent : '';
+            const currentDept = deptEl ? deptEl.textContent : '';
+            const currentTNo = tnoEl ? tnoEl.textContent.replace('T. No: ', '') : '';
+            const originalContent = facultyDiv.innerHTML;
+            facultyDiv.innerHTML = `
+                <form class='row g-2 edit-faculty-form'>
+                    <div class='col-4'><input type='text' class='form-control' name='name' value='${currentName}' required></div>
+                    <div class='col-4'><input type='text' class='form-control' name='faculty_t_no' value='${currentTNo}'></div>
+                    <div class='col-4'><input type='text' class='form-control' name='faculty_dept' value='${currentDept}'></div>
+                    <div class='col-12 mt-2'>
+                        <button type='submit' class='btn btn-primary btn-sm'>Save</button>
+                        <button type='button' class='btn btn-secondary btn-sm cancel-edit-faculty'>Cancel</button>
+                    </div>
+                </form>`;
+            facultyDiv.querySelector('.cancel-edit-faculty').addEventListener('click', function(e) {
+                e.preventDefault();
+                facultyDiv.innerHTML = originalContent;
+                attachFacultyActionListeners(trainingId);
+            });
+            facultyDiv.querySelector('.edit-faculty-form').addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(this);
+                fetch(`/faculty/${facultyId}/edit/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        name: formData.get('name'),
+                        faculty_t_no: formData.get('faculty_t_no'),
+                        faculty_dept: formData.get('faculty_dept')
+                    })
+                })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('Faculty updated successfully!', true);
+                        location.reload();
+                    } else {
+                        throw new Error(data.error || 'Failed to update faculty');
+                    }
+                })
+                .catch(error => {
+                    showToast(error.message || 'Error updating faculty', false);
+                });
+            });
+        });
+    });
+    // Delete Faculty
+    document.querySelectorAll(`.delete-faculty-btn[data-training-id='${trainingId}']`).forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const facultyDiv = document.getElementById('faculty-' + facultyId);
+            const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+            const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+            if (actionBtns) actionBtns.style.display = 'none';
+            if (confirmDiv) confirmDiv.style.display = 'inline-block';
+            setTimeout(() => {
+                if (confirmDiv && confirmDiv.style.display === 'inline-block') {
+                    if (actionBtns) actionBtns.style.display = 'flex';
+                    confirmDiv.style.display = 'none';
+                }
+            }, 5000);
+        });
+    });
+    document.querySelectorAll(`.confirm-delete-faculty-btn[data-faculty-id]`).forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const facultyDiv = document.getElementById('faculty-' + facultyId);
+            fetch(`/faculty/${facultyId}/remove/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCookie('csrftoken') }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    if (facultyDiv) {
+                        facultyDiv.style.transition = 'opacity 0.3s ease-out';
+                        facultyDiv.style.opacity = '0';
+                        setTimeout(() => {
+                            facultyDiv.remove();
+                            showToast('Faculty deleted successfully!', true);
+                        }, 300);
+                    } else {
+                        location.reload();
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to delete faculty');
+                }
+            })
+            .catch(error => {
+                showToast(error.message || 'Error deleting faculty', false);
+            });
+        });
+    });
+    document.querySelectorAll(`.cancel-delete-faculty-btn[data-faculty-id]`).forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+            const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+            if (actionBtns) actionBtns.style.display = 'flex';
+            if (confirmDiv) confirmDiv.style.display = 'none';
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Attach listeners for all trainings
+    document.querySelectorAll('.addFacultyForm').forEach(form => {
+        const trainingId = form.getAttribute('data-training-id');
+        attachFacultyActionListeners(trainingId);
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (!submitBtn) return;
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Adding...';
+            const formData = new FormData(form);
+            const data = {
+                name: formData.get('name'),
+                faculty_t_no: formData.get('faculty_t_no'),
+                faculty_dept: formData.get('faculty_dept'),
+                training_id: trainingId
+            };
+            console.log('Submitting Add Faculty:', data);
+            fetch(`/trainings/${trainingId}/add-faculty/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            })
+            .then(r => {
+                console.log('Add Faculty response status:', r.status);
+                return r.json().catch(() => ({}));
+            })
+            .then(data => {
+                console.log('Add Faculty response data:', data);
+                if (data.success) {
+                    showToast('Faculty added successfully!', true);
+                    location.reload();
+                } else {
+                    throw new Error(data.error || 'Failed to add faculty');
+                }
+            })
+            .catch(error => {
+                console.error('Add Faculty error:', error);
+                showToast(error.message || 'Error adding faculty', false);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+            });
+        });
+    });
+
+    try {
+        // Modal Management
+        (function() {
+            let facultyModal = null;
+            let lastFocusedElement = null;
+            let modalBackdrop = null;
+
+            function cleanupModal() {
+                if (facultyModal) {
+                    try {
+                        facultyModal.dispose();
+                    } catch (e) {
+                        console.warn('Error disposing modal:', e);
+                    }
+                    facultyModal = null;
+                }
+
+                // Clean up backdrop
+                if (modalBackdrop) {
+                    modalBackdrop.remove();
+                    modalBackdrop = null;
+                }
+
+                // Clean up body classes
+                document.body.classList.remove('modal-open');
+                document.body.style.overflow = '';
+                document.body.style.paddingRight = '';
+            }
+
+            function initializeFacultyModal() {
+                const modalEl = document.getElementById('addFacultyModal');
+                if (!modalEl || !modalEl.isConnected) {
+                    console.error('Faculty modal element not found or not in DOM');
+                    return null;
+                }
+
+                // Clean up any existing modal
+                cleanupModal();
+
+                try {
+                    facultyModal = new bootstrap.Modal(modalEl, {
+                        backdrop: 'static',
+                        keyboard: false
+                    });
+
+                    // Handle modal events
+                    modalEl.addEventListener('show.bs.modal', function() {
+                        lastFocusedElement = document.activeElement;
+                    });
+
+                    modalEl.addEventListener('shown.bs.modal', function() {
+                        const firstInput = modalEl.querySelector('input:not([type="hidden"])');
+                        if (firstInput) {
+                            firstInput.focus();
+                        }
+                    });
+
+                    modalEl.addEventListener('hide.bs.modal', function() {
+                        if (lastFocusedElement && lastFocusedElement.isConnected && lastFocusedElement.focus) {
+                            lastFocusedElement.focus();
+                        }
+                    });
+
+                    modalEl.addEventListener('hidden.bs.modal', cleanupModal);
+
+                    return facultyModal;
+                } catch (e) {
+                    console.error('Error initializing faculty modal:', e);
+                    cleanupModal();
+                    return null;
+                }
+            }
+
+            function showFacultyModal(trainingId) {
+                const modal = initializeFacultyModal();
+                if (!modal) {
+                    showToast('Error opening faculty modal', false);
+                    return;
+                }
+
+                const modalEl = document.getElementById('addFacultyModal');
+                if (!modalEl || !modalEl.isConnected) {
+                    showToast('Error: Modal element not found', false);
+                    return;
+                }
+
+                // Set the training ID automatically
+                const trainingIdInput = modalEl.querySelector('#trainingIdInput');
+                if (trainingIdInput) {
+                    trainingIdInput.value = trainingId;
+                }
+
+                // Reset form
+                const form = modalEl.querySelector('#addFacultyForm');
+                if (form) {
+                    form.reset();
+                }
+
+                // Show modal
+                try {
+                    modal.show();
+                } catch (e) {
+                    console.error('Error showing faculty modal:', e);
+                    cleanupModal();
+                    showToast('Error opening faculty modal', false);
+                }
+            }
+
+            function hideFacultyModal() {
+                if (!facultyModal) {
+                    cleanupModal();
+                    return;
+                }
+                
+                try {
+                    facultyModal.hide();
+                } catch (e) {
+                    console.error('Error hiding faculty modal:', e);
+                    cleanupModal();
+                }
+            }
+
+            // Add event listeners for faculty buttons
+            document.querySelectorAll('.add-faculty-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const trainingId = this.getAttribute('data-training-id');
+                    console.log('Clicked Add Faculty button:', this);
+                    console.log('Extracted trainingId:', trainingId);
+                    if (trainingId) {
+                        document.getElementById('trainingIdInput').value = trainingId;
+                        const modal = new bootstrap.Modal(document.getElementById('addFacultyModal'));
+                        modal.show();
+                    } else {
+                        showToast('Training ID not found!', false);
+                    }
+                });
+            });
+
+            // Handle modal close button
+            safeAddEventListeners('#addFacultyModal .btn-close, #addFacultyModal .btn-secondary', 'click', function(e) {
+                e.preventDefault();
+                hideFacultyModal();
+            });
+
+            // Handle escape key
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && facultyModal) {
+                    e.preventDefault();
+                    hideFacultyModal();
+                }
+            });
+
+            // Handle form submission
+            safeAddEventListener('#addFacultyForm', 'submit', function(e) {
+                e.preventDefault();
+                const form = e.target;
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (!submitBtn) return;
+
+                const originalBtnText = submitBtn.innerHTML;
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Adding...';
+                
+                const formData = new FormData(form);
+                const data = {
+                    name: formData.get('name'),
+                    faculty_t_no: formData.get('faculty_t_no'),
+                    faculty_dept: formData.get('faculty_dept'),
+                    training_id: formData.get('training_id')
+                };
+                
+                fetch(`/trainings/${formData.get('training_id')}/add-faculty/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        hideFacultyModal();
+                        showToast('Faculty added successfully!', true);
+                        location.reload();
+                    } else {
+                        throw new Error(data.error || 'Failed to add faculty');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding faculty:', error);
+                    showToast(error.message || 'Error adding faculty', false);
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnText;
+                });
+            });
+        })();
+
+        // Add event listeners for program form
+        safeAddEventListener('#editProgramNameBtn', 'click', enableProgramNameEdit);
+        const saveBtn = document.getElementById('saveProgramBtn');
+        if (saveBtn) {
+            saveBtn.onclick = null;
+            saveBtn.removeEventListener('click', updateProgramAsync); // Remove old handler if present
+            saveBtn.addEventListener('click', updateProgramAsync);
+        }
+
+    } catch (error) {
+        console.error('Error initializing program details page:', error);
+        showToast('Error loading program details', false);
+    }
+});
+</script>
+{% endblock %} 

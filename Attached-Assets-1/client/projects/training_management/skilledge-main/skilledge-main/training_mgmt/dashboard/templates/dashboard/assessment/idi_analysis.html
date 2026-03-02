@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Item Difficulty Index (IDI) Analysis</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #f8f9fa;
+            font-family: Arial, sans-serif;
+        }
+        .file-info-top {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            z-index: 10;
+        }
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .chart-container {
+            background: #fff;
+            padding: 32px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            margin-bottom: 24px;
+        }
+        .chart-title {
+            text-align: center;
+            margin-bottom: 24px;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #333;
+        }
+        .legend-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+        }
+        .back-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 40px;
+            z-index: 1000;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            border-radius: 6px;
+            background: #6c757d;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            transition: background 0.2s;
+        }
+        .back-btn:hover {
+            background: #495057;
+        }
+        .data-table {
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            margin-top: 24px;
+        }
+        .data-table h3 {
+            margin-bottom: 16px;
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th, td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        .status-effective { color: #28a745; }
+        .status-needs_work { color: #ffc107; }
+        .status-too_easy { color: #17a2b8; }
+        .status-confusing { color: #dc3545; }
+        .status-neutral { color: #6c757d; }
+        @media (max-width: 767px) {
+            .main-container {
+                padding: 10px;
+            }
+            .chart-container {
+                padding: 16px;
+            }
+            .back-btn {
+                right: 10px;
+                bottom: 10px;
+                padding: 10px 18px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="file-info-top">
+        <span class="badge bg-secondary fs-6" style="background:#e9ecef;color:#333;padding:8px 16px;border-radius:5px;">
+            <i class="fas fa-chart-bar me-1"></i>
+            IDI Analysis
+        </span>
+    </div>
+
+    <div class="main-container">
+        <h2 style="text-align: center; margin-bottom: 24px; color: #333;">
+            Item Difficulty Index (IDI) Analysis
+        </h2>
+        
+        <div class="chart-container">
+            <div class="chart-title">Pre-Test vs Post-Test IDI Comparison</div>
+            
+            <!-- Legend -->
+            <div class="legend-container">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgba(255, 99, 132, 0.7);"></div>
+                    <span>Pre-Test IDI</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: rgba(54, 162, 235, 0.7);"></div>
+                    <span>Post-Test IDI</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #28a745;"></div>
+                    <span>Effective Training</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #ffc107;"></div>
+                    <span>Needs Reinforcement</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #17a2b8;"></div>
+                    <span>Too Easy</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #dc3545;"></div>
+                    <span>Confusing Training</span>
+                </div>
+            </div>
+            
+            <canvas id="idiChart" width="800" height="400"></canvas>
+        </div>
+
+        <!-- Data Table -->
+        <div class="data-table">
+            <h3>Detailed IDI Results</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Question</th>
+                        <th>Pre-Test IDI (%)</th>
+                        <th>Post-Test IDI (%)</th>
+                        <th>Improvement</th>
+                        <th>Status</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for question, data in idi_data.items %}
+                    <tr>
+                        <td><strong>{{ question }}</strong></td>
+                        <td>{{ data.pre_idi }}% ({{ data.pre_correct }}/{{ data.pre_total }})</td>
+                        <td>{{ data.post_idi }}% ({{ data.post_correct }}/{{ data.post_total }})</td>
+                        <td>
+                            {% if data.improvement > 0 %}
+                                <span style="color: #28a745;">+{{ data.improvement }}%</span>
+                            {% elif data.improvement < 0 %}
+                                <span style="color: #dc3545;">{{ data.improvement }}%</span>
+                            {% else %}
+                                <span style="color: #6c757d;">0%</span>
+                            {% endif %}
+                        </td>
+                        <td class="status-{{ data.status }}">
+                            {% if data.status == 'effective' %}
+                                ✅ Effective
+                            {% elif data.status == 'needs_work' %}
+                                ⚠️ Needs Work
+                            {% elif data.status == 'too_easy' %}
+                                💤 Too Easy
+                            {% elif data.status == 'confusing' %}
+                                ❌ Confusing
+                            {% else %}
+                                ⚪ Neutral
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if data.status == 'effective' %}
+                                Students struggled initially, but learned well after training
+                            {% elif data.status == 'needs_work' %}
+                                Students still don't understand the topic well
+                            {% elif data.status == 'too_easy' %}
+                                Students already knew it well, topic may be too basic
+                            {% elif data.status == 'confusing' %}
+                                Training may have confused or demotivated learners
+                            {% else %}
+                                Moderate improvement, consider reviewing
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <a href="{% url 'dashboard:feedback_form' %}" class="back-btn">
+        <i class="fas fa-arrow-left me-2"></i>Back to Feedback Form
+    </a>
+
+    <!-- Store IDI data in a data attribute -->
+    <div id="idi-data" 
+         data-idi="{{ idi_data_json }}" 
+         style="display: none;"></div>
+
+    <script>
+    try {
+        // Get IDI data from data attribute
+        const dataElement = document.getElementById('idi-data');
+        const idiDataText = dataElement.getAttribute('data-idi');
+        const idiData = JSON.parse(idiDataText);
+        
+        const questions = Object.keys(idiData);
+        const preIdiValues = questions.map(q => idiData[q].pre_idi);
+        const postIdiValues = questions.map(q => idiData[q].post_idi);
+        const statuses = questions.map(q => idiData[q].status);
+        
+        console.log('IDI data:', idiData);
+        console.log('Questions:', questions);
+        console.log('Pre IDI values:', preIdiValues);
+        console.log('Post IDI values:', postIdiValues);
+        
+        // Color scheme based on status
+        const colorScheme = {
+            'effective': { pre: 'rgba(255, 99, 132, 0.7)', post: 'rgba(54, 162, 235, 0.7)' },
+            'needs_work': { pre: 'rgba(255, 159, 64, 0.7)', post: 'rgba(255, 205, 86, 0.7)' },
+            'too_easy': { pre: 'rgba(75, 192, 192, 0.7)', post: 'rgba(153, 102, 255, 0.7)' },
+            'confusing': { pre: 'rgba(255, 99, 132, 0.7)', post: 'rgba(255, 99, 132, 0.7)' },
+            'neutral': { pre: 'rgba(201, 203, 207, 0.7)', post: 'rgba(201, 203, 207, 0.7)' }
+        };
+        
+        // Create clustered bar chart
+        const ctx = document.getElementById('idiChart').getContext('2d');
+        const idiChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: questions,
+                datasets: [
+                    {
+                        label: 'Pre-Test IDI (%)',
+                        data: preIdiValues,
+                        backgroundColor: preIdiValues.map((_, index) => colorScheme[statuses[index]].pre),
+                        borderColor: preIdiValues.map((_, index) => colorScheme[statuses[index]].pre.replace('0.7', '1')),
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Post-Test IDI (%)',
+                        data: postIdiValues,
+                        backgroundColor: postIdiValues.map((_, index) => colorScheme[statuses[index]].post),
+                        borderColor: postIdiValues.map((_, index) => colorScheme[statuses[index]].post.replace('0.7', '1')),
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Item Difficulty Index (IDI) - Pre vs Post Test'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const question = questions[context.dataIndex];
+                                const data = idiData[question];
+                                if (context.dataset.label === 'Pre-Test IDI (%)') {
+                                    return `Pre-Test: ${context.parsed.y}% (${data.pre_correct}/${data.pre_total} students)`;
+                                } else {
+                                    return `Post-Test: ${context.parsed.y}% (${data.post_correct}/${data.post_total} students)`;
+                                }
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        title: {
+                            display: true,
+                            text: 'IDI (%)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Questions/Topics'
+                        },
+                        ticks: {
+                            autoSkip: false,
+                            maxRotation: 60,
+                            minRotation: 30
+                        }
+                    }
+                }
+            }
+        });
+    } catch (error) {
+        console.error('Error creating IDI chart:', error);
+        console.log('Raw IDI data:', document.getElementById('idi-data').getAttribute('data-idi'));
+    }
+    </script>
+</body>
+</html> 

@@ -1,0 +1,23 @@
+Method 1:
+Step 1:
+Run the shortcut named SkillEdge placed in Desktop to run the project
+To run the project 
+Step 2.VSCode will be opened, run the opened file to start 
+Step 3. Wait for sometime , reload to browser to access user interface
+Step 4: To Stop the app, go to vs code and click red square (top right)
+
+Method 2:
+Step 1:
+In terminal go to path:
+C:\Users\shg187514\OneDrive - TATA MOTORS LTD\Python Projects\TrainingMgmt\skilledge-main\skilledge-main\training_mgmt
+
+Step 2:
+Type python manage.py runserver to start the application
+
+Step 3: Ctrl + c to kill the server to stop the application
+
+
+python manage.py runserver 0.0.0.0:8000
+
+skilledge@187
+tatamgmt@1

@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>
+      {% if category == 'pre' %}Pre-Assessment Analysis
+      {% elif category == 'post' %}Post-Assessment Analysis
+      {% else %}Feedback Analysis
+      {% endif %}
+    </title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #f8f9fa;
+            font-family: Arial, sans-serif;
+        }
+        .file-info-top {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            z-index: 10;
+        }
+        .split-section {
+            width: 100vw;
+            height: 50vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: flex-start;
+            background: #fff;
+            border-bottom: 2px solid #e0e0e0;
+            box-sizing: border-box;
+            padding: 32px 40px 16px 40px;
+        }
+        .split-section.bottom {
+            border-bottom: none;
+            border-top: 2px solid #e0e0e0;
+        }
+        .section-title {
+            margin: 0 0 24px 0;
+            font-size: 2rem;
+            font-weight: 600;
+        }
+        .back-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 40px;
+            z-index: 1000;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            border-radius: 6px;
+            background: #6c757d;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            transition: background 0.2s;
+        }
+        .back-btn:hover {
+            background: #495057;
+        }
+        @media (max-width: 767px) {
+            .split-section, .split-section.bottom {
+                padding: 16px 8px 8px 8px;
+            }
+            .file-info-top {
+                right: 10px;
+                top: 10px;
+            }
+            .back-btn {
+                right: 10px;
+                bottom: 10px;
+                padding: 10px 18px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <h2 style="margin-top: 24px; text-align: center;">
+      {% if category == 'pre' %}Pre-Assessment Analysis
+      {% elif category == 'post' %}Post-Assessment Analysis
+      {% else %}Feedback Analysis
+      {% endif %}
+    </h2>
+    
+    <div class="file-info-top">
+        <span class="badge bg-secondary fs-6" style="background:#e9ecef;color:#333;padding:8px 16px;border-radius:5px;">
+            <i class="fas fa-file-excel me-1"></i>
+            {{ excel_info.original_name }}
+        </span>
+    </div>
+    {% if final_weighted_average %}
+    <div style="max-width: 400px; margin: 12px auto 0 auto; text-align: center;">
+      <div class="alert alert-primary" style="font-size: 1.3rem; font-weight: 600;">
+        Final Weighted Average Score: {{ final_weighted_average }}
+      </div>
+    </div>
+    {% endif %}
+    <div style="padding: 24px 40px 0 40px;">
+        <!-- Faculty Filter Button and Active Filter Chip -->
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+          <button class="btn btn-outline-primary" id="openFacultyFilterBtn" type="button">
+              <i class="fas fa-user"></i> Filter by Faculty
+          </button>
+          <span id="activeFacultyChip" style="display:none;" class="badge bg-info text-dark px-3 py-2">
+            <span id="activeFacultyName"></span>
+            <button id="clearFacultyFilterBtn" type="button" class="btn btn-sm btn-link text-danger ms-2" style="padding:0 4px; font-size:1.1em;" aria-label="Clear filter"><i class="fas fa-times"></i></button>
+          </span>
+        </div>
+        
+        <a href="{% url 'dashboard:feedback_form' %}" class="back-btn">
+            <i class="fas fa-arrow-left me-2"></i>Back to Feedback Form
+        </a>
+    <!-- Minimal working example for pie chart using data_rows -->
+    
+    {% if category != 'feedback' %}
+    <div style="max-width: 1200px; margin: 32px auto 0 auto; background: #fff; padding: 32px 24px 24px 24px; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);">
+        <h2 style="text-align:center; font-size:2.1rem; font-weight:700; margin-bottom:32px; letter-spacing:0.5px;">Training Analysis</h2>
+        
+        {% if grouped_improvement_json and category != 'feedback' %}
+        <div style="max-width: 700px; margin: 24px auto 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 8px;">
+                <button id="downloadGroupedTable" style="padding: 6px 14px; border-radius: 5px; background: #007bff; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">Download Table (Excel)</button>
+                <button id="downloadGroupedChart" style="padding: 6px 14px; border-radius: 5px; background: #28a745; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">Download Chart (PNG)</button>
+            </div>
+            <h3 style="text-align: center; margin-bottom: 18px; font-size:1.2rem;">Total Points Improvement Rate (Combined & Date-wise)</h3>
+            <canvas id="groupedImprovementBarChart" width="500" height="260"></canvas>
+        </div>
+        <div id="grouped-improvement-data" data-grouped-improvement='{{ grouped_improvement_json|safe }}' style="display: none;"></div>
+        <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+        <script>
+        try {
+            const groupedDataElement = document.getElementById('grouped-improvement-data');
+            const groupedImprovementText = groupedDataElement.getAttribute('data-grouped-improvement');
+            const groupedImprovement = JSON.parse(groupedImprovementText);
+            const groupLabels = Object.keys(groupedImprovement);
+            const rates = groupLabels.map(label => groupedImprovement[label].rate);
+            const validCounts = groupLabels.map(label => groupedImprovement[label].valid_students);
+            // Improved color logic (Bootstrap palette)
+            const barColors = rates.map(rate => {
+                if (rate < 35) return 'rgba(220, 53, 69, 0.85)'; // red
+                if (rate <= 50) return 'rgba(255, 193, 7, 0.85)'; // amber
+                return 'rgba(40, 167, 69, 0.85)'; // green
+            });
+            const borderColors = rates.map(rate => {
+                if (rate < 35) return 'rgba(220, 53, 69, 1)';
+                if (rate <= 50) return 'rgba(255, 193, 7, 1)';
+                return 'rgba(40, 167, 69, 1)';
+            });
+            const ctx2 = document.getElementById('groupedImprovementBarChart').getContext('2d');
+            const groupedBarChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: groupLabels,
+                    datasets: [{
+                        label: 'Improvement Rate (%)',
+                        data: rates,
+                        backgroundColor: barColors,
+                        borderColor: borderColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: 'Total Points Improvement Rate (Combined & Date-wise)'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const idx = context.dataIndex;
+                                    const facultyNames = groupedImprovement[groupLabels[idx]].faculty_names || [];
+                                    const lines = [`${context.parsed.y}% (Valid Students: ${validCounts[idx]})`];
+                                    if (facultyNames.length === 0) {
+                                        lines.push('Faculty: N/A');
+                                    } else {
+                                        lines.push('Faculty:');
+                                        lines.push(...facultyNames);
+                                    }
+                                    return lines;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'Improvement Rate (%)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Group (Combined/Date)'
+                            },
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 60,
+                                minRotation: 30
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Download Table as Excel
+            document.getElementById('downloadGroupedTable').onclick = function() {
+                const wsData = [['Group', 'Improvement Rate (%)', 'Valid Students', 'Faculty Name(s)']];
+                groupLabels.forEach((label, i) => {
+                    const facultyNames = groupedImprovement[label].faculty_names || [];
+                    wsData.push([
+                        label,
+                        rates[i],
+                        validCounts[i],
+                        facultyNames.length ? facultyNames.join(', ') : 'N/A'
+                    ]);
+                });
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Improvement');
+                XLSX.writeFile(wb, 'grouped_improvement.xlsx');
+            };
+
+            // Download Chart as PNG
+            document.getElementById('downloadGroupedChart').onclick = function() {
+                const link = document.createElement('a');
+                link.href = groupedBarChart.toBase64Image();
+                link.download = 'grouped_improvement_chart.png';
+                link.click();
+            };
+        } catch (error) {
+            console.error('Error creating grouped improvement chart:', error);
+            console.log('Raw grouped improvement data:', document.getElementById('grouped-improvement-data').getAttribute('data-grouped-improvement'));
+        }
+        </script>
+        {% endif %}
+
+        {% if show_idi_chart %}
+        <div style="max-width: 900px; margin: 32px auto 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 8px;">
+                <button id="downloadIdiTable" style="padding: 6px 14px; border-radius: 5px; background: #007bff; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">
+                    <i class="fas fa-table"></i> Download Table (Excel)
+                </button>
+                <button id="downloadIdiChart" style="padding: 6px 14px; border-radius: 5px; background: #28a745; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">
+                    <i class="fas fa-image"></i> Download Chart (PNG)
+                </button>
+            </div>
+            <h3 style="text-align: center; margin-bottom: 18px; font-size:1.2rem;">Item Difficulty Index (IDI) Analysis</h3>
+            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; padding: 10px; background: #f8f9fa; border-radius: 8px; font-size:0.95rem;">
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: rgba(255, 99, 132, 0.7);"></div>
+                    <span>Pre-Test IDI</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: rgba(54, 162, 235, 0.7);"></div>
+                    <span>Post-Test IDI</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: #28a745;"></div>
+                    <span>Good (Well understood)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: #ffc107;"></div>
+                    <span>Moderate</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: #dc3545;"></div>
+                    <span>Poor understanding (Needs attention)</span>
+                </div>
+            </div>
+            <canvas id="idiChart" width="600" height="260"></canvas>
+        </div>
+        <div id="idi-data" 
+             data-idi="{{ idi_data_json }}" 
+             style="display: none;"></div>
+        <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+        <script>
+        try {
+            // Chart creation code (should be outside DOMContentLoaded)
+            const idiDataElement = document.getElementById('idi-data');
+            const idiDataText = idiDataElement.getAttribute('data-idi');
+            const idiData = JSON.parse(idiDataText);
+
+            const questions = Object.keys(idiData);
+            const preIdiValues = questions.map(q => idiData[q].pre_idi);
+            const postIdiValues = questions.map(q => idiData[q].post_idi);
+            const statuses = questions.map(q => idiData[q].status);
+
+            const colorScheme = {
+                'good': { pre: 'rgba(40, 167, 69, 0.5)', post: 'rgba(40, 167, 69, 0.9)' },
+                'moderate': { pre: 'rgba(255, 193, 7, 0.5)', post: 'rgba(255, 193, 7, 0.9)' },
+                'needs_attention': { pre: 'rgba(220, 53, 69, 0.5)', post: 'rgba(220, 53, 69, 0.9)' },
+                'neutral': { pre: 'rgba(201, 203, 207, 0.7)', post: 'rgba(201, 203, 207, 0.7)' }
+            };
+
+            const idiCtx = document.getElementById('idiChart').getContext('2d');
+            const idiChart = new Chart(idiCtx, {
+                type: 'bar',
+                data: {
+                    labels: questions,
+                    datasets: [
+                        {
+                            label: 'Pre-Test IDI (%)',
+                            data: preIdiValues,
+                            backgroundColor: preIdiValues.map((_, index) => colorScheme[statuses[index]].pre),
+                            borderColor: preIdiValues.map((_, index) => colorScheme[statuses[index]].pre.replace('0.7', '1')),
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Post-Test IDI (%)',
+                            data: postIdiValues,
+                            backgroundColor: postIdiValues.map((_, index) => colorScheme[statuses[index]].post),
+                            borderColor: postIdiValues.map((_, index) => colorScheme[statuses[index]].post.replace('0.7', '1')),
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Item Difficulty Index (IDI) - Pre vs Post Test'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const question = questions[context.dataIndex];
+                                    const data = idiData[question];
+                                    if (context.dataset.label === 'Pre-Test IDI (%)') {
+                                        return `Pre-Test: ${context.parsed.y}% (${data.pre_correct}/${data.pre_total} students)`;
+                                    } else {
+                                        return `Post-Test: ${context.parsed.y}% (${data.post_correct}/${data.post_total} students)`;
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: {
+                                display: true,
+                                text: 'IDI (%)'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Questions/Topics'
+                            },
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 60,
+                                minRotation: 30
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Download button logic (can stay in DOMContentLoaded or here)
+            document.getElementById('downloadIdiTable').onclick = function() {
+                const wsData = [['Question', 'Pre-Test IDI (%)', 'Post-Test IDI (%)', 'Pre Correct', 'Pre Total', 'Post Correct', 'Post Total', 'Improvement']];
+                Object.keys(idiData).forEach(q => {
+                    const d = idiData[q];
+                    wsData.push([q, d.pre_idi, d.post_idi, d.pre_correct, d.pre_total, d.post_correct, d.post_total, d.improvement]);
+                });
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'IDI');
+                XLSX.writeFile(wb, 'idi_analysis.xlsx');
+            };
+            document.getElementById('downloadIdiChart').onclick = function() {
+                const idiChartCanvas = document.getElementById('idiChart');
+                const link = document.createElement('a');
+                link.href = idiChartCanvas.toDataURL('image/png');
+                link.download = 'idi_chart.png';
+                link.click();
+            };
+        } catch (error) {
+            console.error('Error creating IDI chart:', error);
+            console.log('Raw IDI data:', document.getElementById('idi-data').getAttribute('data-idi'));
+        }
+        </script>
+        {% endif %}
+
+        {% if show_normalized_gain_chart %}
+        <div style="max-width: 900px; margin: 32px auto 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 8px;">
+                <button id="downloadNormalizedGainTable" style="padding: 6px 14px; border-radius: 5px; background: #007bff; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">
+                    <i class="fas fa-table"></i> Download Table (Excel)
+                </button>
+                <button id="downloadNormalizedGainChart" style="padding: 6px 14px; border-radius: 5px; background: #28a745; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">
+                    <i class="fas fa-image"></i> Download Chart (PNG)
+                </button>
+            </div>
+            <h3 style="text-align: center; margin-bottom: 18px; font-size:1.2rem;">Normalized Gain by Training Date</h3>
+            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-bottom: 18px; padding: 10px; background: #f8f9fa; border-radius: 8px; font-size:0.95rem;">
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: rgba(40, 167, 69, 0.8);"></div>
+                    <span>High Gain (g > 0.7)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: rgba(255, 193, 7, 0.8);"></div>
+                    <span>Moderate Gain (0.3 ≤ g ≤ 0.7)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; font-size: 0.9rem;">
+                    <div style="width: 16px; height: 16px; border-radius: 3px; background: rgba(220, 53, 69, 0.8);"></div>
+                    <span>Low Gain (g < 0.3)</span>
+                </div>
+            </div>
+            <canvas id="normalizedGainChart" width="600" height="260"></canvas>
+        </div>
+        <div id="normalized-gain-data" 
+             data-normalized-gain="{{ normalized_gain_json }}" 
+             style="display: none;"></div>
+        <script>
+        try {
+            // Chart creation code for Normalized Gain
+            const normalizedGainDataElement = document.getElementById('normalized-gain-data');
+            const normalizedGainDataText = normalizedGainDataElement.getAttribute('data-normalized-gain');
+            const normalizedGainData = JSON.parse(normalizedGainDataText);
+
+            const dates = Object.keys(normalizedGainData);
+            const gains = dates.map(date => normalizedGainData[date].gain);
+            const normPres = dates.map(date => normalizedGainData[date].norm_pre);
+            const normPosts = dates.map(date => normalizedGainData[date].norm_post);
+            const preMaxs = dates.map(date => normalizedGainData[date].pre_max);
+            const postMaxs = dates.map(date => normalizedGainData[date].post_max);
+            const validStudents = dates.map(date => normalizedGainData[date].valid_students);
+
+            // Color coding based on gain values
+            const barColors = gains.map(gain => {
+                if (gain < 0.3) return 'rgba(220, 53, 69, 0.8)'; // red for low
+                if (gain <= 0.7) return 'rgba(255, 193, 7, 0.8)'; // yellow for moderate
+                return 'rgba(40, 167, 69, 0.8)'; // green for high
+            });
+
+            const borderColors = gains.map(gain => {
+                if (gain < 0.3) return 'rgba(220, 53, 69, 1)';
+                if (gain <= 0.7) return 'rgba(255, 193, 7, 1)';
+                return 'rgba(40, 167, 69, 1)';
+            });
+
+            const normalizedGainCtx = document.getElementById('normalizedGainChart').getContext('2d');
+            const normalizedGainChart = new Chart(normalizedGainCtx, {
+                type: 'bar',
+                data: {
+                    labels: dates,
+                    datasets: [{
+                        label: 'Normalized Gain (g)',
+                        data: gains,
+                        backgroundColor: barColors,
+                        borderColor: borderColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Normalized Gain by Training Date'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const idx = context.dataIndex;
+                                    const date = dates[idx];
+                                    const data = normalizedGainData[date];
+                                    return [
+                                        `Avg Pre-Test: ${data.avg_pre_test}`,
+                                        `Avg Post-Test: ${data.avg_post_test}`,
+                                        `Normalized Pre: ${data.norm_pre.toFixed(2)}`,
+                                        `Normalized Post: ${data.norm_post.toFixed(2)}`,
+                                        `Pre Max: ${data.pre_max}`,
+                                        `Post Max: ${data.post_max}`,
+                                        `Gain: ${data.gain.toFixed(2)}`,
+                                        `Valid Students: ${data.valid_students}`
+                                    ];
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {
+                                lowThreshold: {
+                                    type: 'line',
+                                    yMin: 0.3,
+                                    yMax: 0.3,
+                                    borderColor: 'rgba(255, 193, 7, 0.8)',
+                                    borderWidth: 2,
+                                    borderDash: [5, 5],
+                                    label: {
+                                        content: 'Low/Moderate Threshold (0.3)',
+                                        enabled: true,
+                                        position: 'start'
+                                    }
+                                },
+                                highThreshold: {
+                                    type: 'line',
+                                    yMin: 0.7,
+                                    yMax: 0.7,
+                                    borderColor: 'rgba(40, 167, 69, 0.8)',
+                                    borderWidth: 2,
+                                    borderDash: [5, 5],
+                                    label: {
+                                        content: 'Moderate/High Threshold (0.7)',
+                                        enabled: true,
+                                        position: 'start'
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 1,
+                            title: {
+                                display: true,
+                                text: 'Normalized Gain (g)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(2);
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Training Date'
+                            },
+                            ticks: {
+                                autoSkip: false,
+                                maxRotation: 60,
+                                minRotation: 30
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Download button logic
+            document.getElementById('downloadNormalizedGainTable').onclick = function() {
+                const wsData = [['Training Date', 'Normalized Gain (g)', 'Normalized Pre', 'Normalized Post', 'Pre Max', 'Post Max', 'Avg Pre-Test', 'Avg Post-Test', 'Valid Students']];
+                dates.forEach((date, i) => {
+                    const data = normalizedGainData[date];
+                    wsData.push([
+                        date, 
+                        data.gain, 
+                        data.norm_pre,
+                        data.norm_post,
+                        data.pre_max,
+                        data.post_max,
+                        data.avg_pre_test,
+                        data.avg_post_test,
+                        data.valid_students
+                    ]);
+                });
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'NormalizedGain');
+                XLSX.writeFile(wb, 'normalized_gain_analysis.xlsx');
+            };
+            document.getElementById('downloadNormalizedGainChart').onclick = function() {
+                const normalizedGainChartCanvas = document.getElementById('normalizedGainChart');
+                const link = document.createElement('a');
+                link.href = normalizedGainChartCanvas.toDataURL('image/png');
+                link.download = 'normalized_gain_chart.png';
+                link.click();
+            };
+        } catch (error) {
+            console.error('Error creating Normalized Gain chart:', error);
+            console.log('Raw Normalized Gain data:', document.getElementById('normalized-gain-data').getAttribute('data-normalized-gain'));
+        }
+        </script>
+        {% endif %}
+
+        {% if missing_assessment_table %}
+        <div style="max-width: 500px; margin: 32px auto; background: #fff; padding: 14px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.04); font-size:0.97rem;">
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+                <button id="downloadMissingTable" style="padding: 5px 10px; border-radius: 5px; background: #007bff; color: #fff; border: none; cursor: pointer; font-size: 0.95rem;">
+                    <i class="fas fa-table"></i> Download Table (Excel)
+                </button>
+            </div>
+            <h4 style="margin-bottom: 10px; font-size: 1.05rem; text-align:center;">Students Missing Assessments</h4>
+            <table id="missing-table" style="width:100%; font-size:0.95rem; border-collapse:collapse;">
+                <thead>
+                    <tr style="background:#f1f3f4;">
+                        <th style="padding:4px 8px;">Sr. No.</th>
+                        <th style="padding:4px 8px;">पदनाम क्रमांक (Pers No.)</th>
+                        <th style="padding:4px 8px;">Employee Name</th>
+                        <th style="padding:4px 8px;">Missing Assessment(s)</th>
+                    </tr>
+                </thead>
+                <tbody id="missing-table-body">
+                    {% for row in missing_assessment_table %}
+                    <tr>
+                        <td style="padding:2px 8px;">{{ row.sr_no }}</td>
+                        <td style="padding:2px 8px;">{{ row.pers_no }}</td>
+                        <td style="padding:2px 8px;">{{ row.employee_name }}</td>
+                        <td style="padding:2px 8px;">{{ row.missing }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <div style="display:flex;justify-content:center;align-items:center;margin-top:8px;gap:8px;">
+                <button id="prev-page" style="padding:2px 8px;">&lt;</button>
+                <span id="page-info" style="font-size:0.95rem;"></span>
+                <button id="next-page" style="padding:2px 8px;">&gt;</button>
+            </div>
+        </div>
+        <script>
+        (function() {
+            // Download button for missing assessment table
+            document.getElementById('downloadMissingTable').onclick = function() {
+                const wsData = [['Sr. No.', 'Pers No.', 'Employee Name', 'Missing Assessment(s)']];
+                Array.from(document.querySelectorAll('#missing-table tbody tr')).forEach(row => {
+                    const cells = Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim());
+                    wsData.push(cells);
+                });
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Missing Assessments');
+                XLSX.writeFile(wb, 'students_missing_assessments.xlsx');
+            };
+            // Pagination logic (unchanged)
+            const rows = Array.from(document.querySelectorAll('#missing-table-body tr'));
+            const pageSize = 10;
+            let currentPage = 1;
+            const totalPages = Math.ceil(rows.length / pageSize);
+            const pageInfo = document.getElementById('page-info');
+            function showPage(page) {
+                rows.forEach((row, i) => {
+                    row.style.display = (i >= (page-1)*pageSize && i < page*pageSize) ? '' : 'none';
+                });
+                pageInfo.textContent = `Page ${page} of ${totalPages}`;
+                document.getElementById('prev-page').disabled = (page === 1);
+                document.getElementById('next-page').disabled = (page === totalPages);
+            }
+            document.getElementById('prev-page').onclick = function() {
+                if (currentPage > 1) {
+                    currentPage--;
+                    showPage(currentPage);
+                }
+            };
+            document.getElementById('next-page').onclick = function() {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    showPage(currentPage);
+                }
+            };
+            if (rows.length > 0) showPage(1);
+        })();
+        </script>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Trainer-wise Analysis Section -->
+    <div class="card mb-4" style="box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+      <div class="card-header bg-primary text-white">
+        <h3 class="mb-0">Trainer-wise Analysis</h3>
+      </div>
+      <div class="card-body">
+        <!-- Faculty Filter Button and Active Filter Chip -->
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px;">
+          
+          <span id="activeFacultyChip" style="display:none;" class="badge bg-info text-dark px-3 py-2">
+            <span id="activeFacultyName"></span>
+            <button id="clearFacultyFilterBtn" type="button" class="btn btn-sm btn-link text-danger ms-2" style="padding:0 4px; font-size:1.1em;" aria-label="Clear filter"><i class="fas fa-times"></i></button>
+          </span>
+        </div>
+        <!-- Faculty Trainings Table -->
+        <div id="facultyTrainingsSection" style="display:none; margin-bottom: 32px;">
+          <h4 class="mb-3">Trainings Conducted by <span id="facultyTrainingsName"></span></h4>
+          <div class="table-responsive">
+            <table class="table table-bordered table-striped align-middle" id="facultyTrainingsTable">
+              <thead class="table-light">
+                <tr>
+                  <th>Program</th>
+                  <th>Training</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th>Rating</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Training-topicwise Analysis Section (moved chart here) -->
+    <div class="card mb-4" style="box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+      <div class="card-header bg-secondary text-white">
+        <h3 class="mb-0">Training-Trainer Analysis</h3>
+      </div>
+      <div class="card-body">
+        {% if faculty_training_ratings_json and category == 'feedback' %}
+        <div style="max-width: 600px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.07);">
+          <h4 style="text-align:center; font-size:1.3rem; font-weight:600; margin-bottom:24px;">Trainer-wise Feedback Ratings</h4>
+          <canvas id="facultyFeedbackBarChart" height="200"></canvas>
+          <div id="faculty-training-ratings-data" data-faculty-training-ratings='{{ faculty_training_ratings_json|safe }}' style="display:none;"></div>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+        <script>
+        document.addEventListener('DOMContentLoaded', function() {
+          var ratingsDiv = document.getElementById('faculty-training-ratings-data');
+          if (ratingsDiv) {
+            try {
+              var facultyTrainingRatings = JSON.parse(ratingsDiv.getAttribute('data-faculty-training-ratings'));
+              if (Array.isArray(facultyTrainingRatings) && facultyTrainingRatings.length > 0) {
+                var ctx = document.getElementById('facultyFeedbackBarChart').getContext('2d');
+                var labels = facultyTrainingRatings.map(function(row) { return row.training; });
+                var scores = facultyTrainingRatings.map(function(row) { return row.score; });
+                // Color logic
+                var barColors = scores.map(function(score) {
+                  if (score >= 4.2) return 'rgba(40, 167, 69, 0.85)'; // green
+                  if (score >= 3.5) return 'rgba(255, 193, 7, 0.85)'; // yellow
+                  return 'rgba(220, 53, 69, 0.85)'; // red
+                });
+                var borderColors = scores.map(function(score) {
+                  if (score >= 4.2) return 'rgba(40, 167, 69, 1)';
+                  if (score >= 3.5) return 'rgba(255, 193, 7, 1)';
+                  return 'rgba(220, 53, 69, 1)';
+                });
+                new Chart(ctx, {
+                  type: 'bar',
+                  data: {
+                    labels: labels,
+                    datasets: [{
+                      label: 'Weighted Rating',
+                      data: scores,
+                      backgroundColor: barColors,
+                      borderColor: borderColors,
+                      borderWidth: 2,
+                      borderRadius: 8,
+                      barPercentage: 0.7,
+                      categoryPercentage: 0.7,
+                    }]
+                  },
+                  options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    plugins: {
+                      legend: { display: false },
+                      title: {
+                        display: false
+                      },
+                      datalabels: {
+                        anchor: 'end',
+                        align: 'right',
+                        color: '#222',
+                        font: { weight: 'bold', size: 14 },
+                        formatter: function(value) { return value.toFixed(2); }
+                      },
+                      tooltip: {
+                        callbacks: {
+                          label: function(context) {
+                            var score = context.parsed.x;
+                            var meaning = 'Needs Improvement';
+                            if (score >= 4.2) meaning = 'Excellent';
+                            else if (score >= 3.5) meaning = 'Average / Acceptable';
+                            return score + ' (' + meaning + ')';
+                          }
+                        }
+                      }
+                    },
+                    scales: {
+                      x: {
+                        min: 1, max: 5,
+                        title: { display: true, text: 'Weighted Rating (1–5)' },
+                        grid: { color: '#eee' },
+                        ticks: { stepSize: 0.5 }
+                      },
+                      y: {
+                        title: { display: true, text: 'Training Name' },
+                        grid: { color: '#f7f7f7' },
+                        ticks: { font: { size: 14 } }
+                      }
+                    }
+                  },
+                  plugins: [ChartDataLabels]
+                });
+              }
+            } catch (e) {
+              console.error('Error rendering faculty feedback bar chart:', e);
+            }
+          }
+        });
+        </script>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Faculty Filter Modal (rewritten, derived from scheduling.html) -->
+    <div class="modal fade" id="facultyFilterModal" tabindex="-1" aria-labelledby="facultyFilterModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="facultyFilterModalLabel">Select Faculty</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" class="form-control mb-3" id="facultyFilterSearchInput" placeholder="Search faculty by name, department, or T. No...">
+            <div id="facultyFilterSearchResults" style="max-height: 250px; overflow-y: auto;"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="applyFacultyFilterBtn" disabled>Apply Filter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-center my-3">
+      <button class="btn btn-outline-success" id="openTrainingTopicFilterBtn" type="button">
+        <i class="fas fa-filter"></i> Filter by Training-topic
+      </button>
+    </div>
+    <!-- Training Topic Filter Modal -->
+    <div class="modal fade" id="trainingTopicFilterModal" tabindex="-1" aria-labelledby="trainingTopicFilterModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="trainingTopicFilterModalLabel">Filter by Training-topic</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3">
+              <label for="programCategorySelect" class="form-label">Select Program Category</label>
+              <select class="form-select" id="programCategorySelect">
+                <option value="">-- Select Category --</option>
+                <option value="SHE">SHE</option>
+                <option value="CB">CB</option>
+                <option value="F&T">F&T</option>
+                <option value="Induction">Induction</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Select Trainings</label>
+              <div id="trainingListContainer">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="selectAllTrainings">
+                  <label class="form-check-label" for="selectAllTrainings">Select All</label>
+                </div>
+                <div id="trainingMultiSelect" style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 8px;">
+                  <!-- Trainings will be loaded here -->
+                </div>
+              </div>
+              <div class="form-text">You can select one or more trainings.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="applyTrainingTopicFilterBtn">Apply Filter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Selected Trainings Table (for Training-topic filter) -->
+    <div id="selectedTrainingsSection" style="display:none; margin-bottom: 32px;">
+      <h4 class="mb-3">Selected Trainings</h4>
+      <div class="table-responsive">
+        <table class="table table-bordered table-striped align-middle" id="selectedTrainingsTable">
+          <thead class="table-light">
+            <tr>
+              <th>Training Name</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Scheduled Trainings Table (for selected trainings) -->
+    <div id="scheduledTrainingsSection" style="display:none; margin-bottom: 32px;">
+      <h4 class="mb-3">Scheduled Trainings</h4>
+      <div class="table-responsive">
+        <table class="table table-bordered table-striped align-middle" id="scheduledTrainingsTable">
+          <thead class="table-light">
+            <tr>
+              <th>Training Name</th>
+              <th>Faculty Name</th>
+              <th>P No</th>
+              <th>Rating</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Ratings Chart for Scheduled Trainings -->
+    <div id="scheduledTrainingsChartSection" style="display:none; margin-bottom: 32px;">
+      <h4 class="mb-3">Scheduled Trainings Ratings Chart</h4>
+      <canvas id="scheduledTrainingsChart" height="100"></canvas>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Faculty filter modal logic (robust, with actual data filtering)
+      let facultyFilterTimeout;
+      let selectedFacultyFilter = null;
+      let facultyFilterResults = [];
+      const openFacultyFilterBtn = document.getElementById('openFacultyFilterBtn');
+      const facultyFilterModalEl = document.getElementById('facultyFilterModal');
+      const facultyFilterSearchInput = document.getElementById('facultyFilterSearchInput');
+      const facultyFilterSearchResults = document.getElementById('facultyFilterSearchResults');
+      const applyFacultyFilterBtn = document.getElementById('applyFacultyFilterBtn');
+      const activeFacultyChip = document.getElementById('activeFacultyChip');
+      const activeFacultyName = document.getElementById('activeFacultyName');
+      const clearFacultyFilterBtn = document.getElementById('clearFacultyFilterBtn');
+      let facultyFilterModal = null;
+
+      openFacultyFilterBtn.addEventListener('click', () => {
+          facultyFilterSearchInput.value = '';
+          facultyFilterSearchResults.innerHTML = '';
+          applyFacultyFilterBtn.disabled = true;
+          selectedFacultyFilter = null;
+          if (!facultyFilterModal) {
+            facultyFilterModal = new bootstrap.Modal(facultyFilterModalEl);
+          }
+          facultyFilterModal.show();
+      });
+
+      facultyFilterSearchInput.addEventListener('input', function() {
+          clearTimeout(facultyFilterTimeout);
+          const searchTerm = this.value.trim();
+          facultyFilterSearchResults.innerHTML = '';
+          applyFacultyFilterBtn.disabled = true;
+          selectedFacultyFilter = null;
+          if (searchTerm.length < 2) return;
+          facultyFilterTimeout = setTimeout(() => {
+            fetch(`/api/faculty/?search=${encodeURIComponent(searchTerm)}`, {
+              method: 'GET',
+              headers: {
+                'Accept': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+              }
+            })
+            .then(response => response.json())
+            .then(faculty => {
+              facultyFilterResults = faculty;
+              facultyFilterSearchResults.innerHTML = '';
+              if (faculty.error) {
+                facultyFilterSearchResults.innerHTML = `<div class='text-danger p-2'>${faculty.error}</div>`;
+                return;
+              }
+              if (faculty.length === 0) {
+                facultyFilterSearchResults.innerHTML = '<div class="text-muted p-2">No faculty found</div>';
+                return;
+              }
+              faculty.forEach(f => {
+                const div = document.createElement('div');
+                div.className = 'faculty-search-item p-2 border-bottom';
+                div.style.cursor = 'pointer';
+                div.innerHTML = `
+                  <div class='fw-bold'>${f.name}</div>
+                  <div class='small text-muted'>
+                    ${f.faculty_dept || ''}
+                    ${f.faculty_t_no ? ` | T. No: ${f.faculty_t_no}` : ''}
+                  </div>
+                `;
+                div.addEventListener('click', function() {
+                  selectedFacultyFilter = f;
+                  // Highlight selected
+                  document.querySelectorAll('#facultyFilterSearchResults .faculty-search-item').forEach(item => item.classList.remove('bg-primary', 'text-white'));
+                  div.classList.add('bg-primary', 'text-white');
+                  applyFacultyFilterBtn.disabled = false;
+                });
+                facultyFilterSearchResults.appendChild(div);
+              });
+            })
+            .catch(error => {
+              facultyFilterSearchResults.innerHTML = '<div class="text-danger p-2">Error searching faculty</div>';
+            });
+          }, 300);
+      });
+
+      applyFacultyFilterBtn.addEventListener('click', function() {
+          if (!selectedFacultyFilter) return;
+          activeFacultyChip.style.display = '';
+          activeFacultyName.textContent = selectedFacultyFilter.name;
+          if (facultyFilterModal) facultyFilterModal.hide();
+          // ACTUAL DATA FILTERING: filter table rows by faculty id
+          filterAnalysisTableByFaculty(selectedFacultyFilter.id);
+          showFacultyTrainings(selectedFacultyFilter);
+      });
+
+      clearFacultyFilterBtn.addEventListener('click', function() {
+          activeFacultyChip.style.display = 'none';
+          activeFacultyName.textContent = '';
+          selectedFacultyFilter = null;
+          // Show all rows again
+          filterAnalysisTableByFaculty(null);
+          showFacultyTrainings(null);
+      });
+
+      function filterAnalysisTableByFaculty(facultyId) {
+        const table = document.getElementById('analysisTable');
+        if (!table) return;
+        const rows = table.querySelectorAll('tbody tr');
+        rows.forEach(row => {
+          const rowFacultyId = row.getAttribute('data-faculty-id');
+          if (!facultyId || String(rowFacultyId) === String(facultyId)) {
+            row.style.display = '';
+          } else {
+            row.style.display = 'none';
+          }
+        });
+      }
+
+      function getCookie(name) {
+          let cookieValue = null;
+          if (document.cookie && document.cookie !== '') {
+              const cookies = document.cookie.split(';');
+              for (let i = 0; i < cookies.length; i++) {
+                  const cookie = cookies[i].trim();
+                  if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                      cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                      break;
+                  }
+              }
+          }
+          return cookieValue;
+      }
+
+      function showFacultyTrainings(faculty) {
+        const section = document.getElementById('facultyTrainingsSection');
+        const nameSpan = document.getElementById('facultyTrainingsName');
+        const tableBody = document.querySelector('#facultyTrainingsTable tbody');
+        if (!faculty) {
+          section.style.display = 'none';
+          tableBody.innerHTML = '';
+          return;
+        }
+        section.style.display = '';
+        nameSpan.textContent = faculty.name;
+        tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>';
+        console.log('[DEBUG] Fetching trainings for faculty:', faculty.id, faculty.name);
+        fetch(`/api/faculty/${faculty.id}/trainings/`)
+          .then(res => res.json())
+          .then(data => {
+            console.log('[DEBUG] API /api/faculty/'+faculty.id+'/trainings/ response:', data);
+            if (!Array.isArray(data) || data.length === 0) {
+              tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No trainings found for this faculty.</td></tr>';
+              return;
+            }
+            tableBody.innerHTML = '';
+            // Prepare chart data
+            const labels = [];
+            const f1Data = [], f2Data = [], f3Data = [], f4Data = [];
+            data.forEach(row => {
+              const tr = document.createElement('tr');
+              // Use actual_faculty fields if present
+              const facultyName = row.actual_faculty || row.training || '';
+              // Render star rating if available
+              let starsHtml = '';
+              if (row.rating !== undefined && row.rating !== null && row.rating !== '') {
+                const score = parseFloat(row.rating);
+                const rounded = Math.round(score * 10) / 10;
+                const fullStars = Math.floor(score);
+                const halfStar = (score - fullStars) >= 0.5;
+                starsHtml = `<span title="${rounded} out of 5">`;
+                for (let i = 0; i < fullStars; i++) starsHtml += '<i class="fas fa-star text-warning"></i>';
+                if (halfStar) starsHtml += '<i class="fas fa-star-half-alt text-warning"></i>';
+                for (let i = fullStars + (halfStar ? 1 : 0); i < 5; i++) starsHtml += '<i class="far fa-star text-warning"></i>';
+                starsHtml += ` <span class="ms-1">${rounded}</span></span>`;
+              }
+              tr.innerHTML = `
+                <td>${row.program || ''}</td>
+                <td>${row.training || ''}</td>
+                <td>${row.date || ''}</td>
+                <td>${row.status || ''}</td>
+                <td>${starsHtml}</td>
+              `;
+              tableBody.appendChild(tr);
+              // Chart data
+              labels.push(row.training || row.program || row.date || '');
+              f1Data.push(row.avgF1 || 0);
+              f2Data.push(row.avgF2 || 0);
+              f3Data.push(row.avgF3 || 0);
+              f4Data.push(row.avgF4 || 0);
+            });
+            // Add after the table rendering logic:
+            if (window.finalWeightedAverage !== undefined && window.finalWeightedAverage !== null) {
+              // Find the first row (main faculty) and set the Rating cell to stars
+              const firstRow = tableBody.querySelector('tr');
+              if (firstRow) {
+                const ratingCell = firstRow.querySelector('td:last-child');
+                if (ratingCell) {
+                  const score = parseFloat(window.finalWeightedAverage);
+                  const rounded = Math.round(score * 10) / 10;
+                  const fullStars = Math.floor(score);
+                  const halfStar = (score - fullStars) >= 0.5;
+                  let starsHtml = `<span title="${rounded} out of 5">`;
+                  for (let i = 0; i < fullStars; i++) starsHtml += '<i class="fas fa-star text-warning"></i>';
+                  if (halfStar) starsHtml += '<i class="fas fa-star-half-alt text-warning"></i>';
+                  for (let i = fullStars + (halfStar ? 1 : 0); i < 5; i++) starsHtml += '<i class="far fa-star text-warning"></i>';
+                  starsHtml += ` <span class="ms-1">${rounded}</span></span>`;
+                  ratingCell.innerHTML = starsHtml;
+                }
+              }
+            }
+          })
+          .catch(() => {
+            tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error loading trainings.</td></tr>';
+          });
+      }
+      // At the end of the script, set window.finalWeightedAverage from Django context
+      window.finalWeightedAverage = JSON.parse("{{ final_weighted_average|default:'null' }}");
+    });
+    </script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Open modal on button click
+      document.getElementById('openTrainingTopicFilterBtn').addEventListener('click', function() {
+        var modal = new bootstrap.Modal(document.getElementById('trainingTopicFilterModal'));
+        modal.show();
+      });
+      // Handle category change
+      document.getElementById('programCategorySelect').addEventListener('change', function() {
+        var category = this.value;
+        var trainingMultiSelect = document.getElementById('trainingMultiSelect');
+        trainingMultiSelect.innerHTML = '<div class="text-muted">Loading trainings...</div>';
+        if (!category) {
+          trainingMultiSelect.innerHTML = '';
+          return;
+        }
+        // Fetch trainings for the selected category (AJAX call)
+        fetch(`/api/trainings/?category=${encodeURIComponent(category)}`)
+          .then(res => res.json())
+          .then(data => {
+            lastLoadedTrainings = data;
+            if (!Array.isArray(data) || data.length === 0) {
+              trainingMultiSelect.innerHTML = '<div class="text-muted">No trainings found for this category.</div>';
+              return;
+            }
+            let html = '';
+            data.forEach(function(training) {
+              html += `<div class="form-check">
+                <input class="form-check-input training-checkbox" type="checkbox" value="${training.id}" id="trainingCheck${training.id}">
+                <label class="form-check-label" for="trainingCheck${training.id}">${training.training_name}</label>
+              </div>`;
+            });
+            trainingMultiSelect.innerHTML = html;
+            // Select All logic
+            document.getElementById('selectAllTrainings').checked = false;
+            document.getElementById('selectAllTrainings').addEventListener('change', function() {
+              var checked = this.checked;
+              document.querySelectorAll('.training-checkbox').forEach(cb => { cb.checked = checked; });
+            });
+          });
+      });
+      // Apply filter button (implement your filter logic here)
+      document.getElementById('applyTrainingTopicFilterBtn').addEventListener('click', function() {
+        var selectedCategory = document.getElementById('programCategorySelect').value;
+        var selectedTrainings = Array.from(document.querySelectorAll('.training-checkbox:checked')).map(cb => cb.value);
+        // TODO: Implement actual filter logic for the analysis page
+        // For now, just close the modal
+        var modal = bootstrap.Modal.getInstance(document.getElementById('trainingTopicFilterModal'));
+        modal.hide();
+        // You can use selectedCategory and selectedTrainings for filtering
+        console.log('Selected Category:', selectedCategory);
+        console.log('Selected Trainings:', selectedTrainings);
+        showSelectedTrainingsTable(selectedTrainings, lastLoadedTrainings);
+        showScheduledTrainingsTable(selectedTrainings);
+        renderScheduledTrainingsChart();
+      });
+    });
+    </script>
+    <script>
+    // Add after the training-topic filter modal logic
+    function showSelectedTrainingsTable(selectedTrainings, allTrainings) {
+      const section = document.getElementById('selectedTrainingsSection');
+      const tableBody = document.querySelector('#selectedTrainingsTable tbody');
+      if (!selectedTrainings || selectedTrainings.length === 0) {
+        section.style.display = 'none';
+        tableBody.innerHTML = '';
+        return;
+      }
+      section.style.display = '';
+      tableBody.innerHTML = '';
+      selectedTrainings.forEach(id => {
+        const training = allTrainings.find(t => String(t.id) === String(id));
+        if (training) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${training.training_name}</td>`;
+          tableBody.appendChild(tr);
+        }
+      });
+    }
+    // Store last loaded trainings for the selected category
+    let lastLoadedTrainings = [];
+    document.getElementById('programCategorySelect').addEventListener('change', function() {
+      var category = this.value;
+      var trainingMultiSelect = document.getElementById('trainingMultiSelect');
+      trainingMultiSelect.innerHTML = '<div class="text-muted">Loading trainings...</div>';
+      if (!category) {
+        trainingMultiSelect.innerHTML = '';
+        return;
+      }
+      // Fetch trainings for the selected category (AJAX call)
+      fetch(`/api/trainings/?category=${encodeURIComponent(category)}`)
+        .then(res => res.json())
+        .then(data => {
+          lastLoadedTrainings = data;
+          if (!Array.isArray(data) || data.length === 0) {
+            trainingMultiSelect.innerHTML = '<div class="text-muted">No trainings found for this category.</div>';
+            return;
+          }
+          let html = '';
+          data.forEach(function(training) {
+            html += `<div class="form-check">
+              <input class="form-check-input training-checkbox" type="checkbox" value="${training.id}" id="trainingCheck${training.id}">
+              <label class="form-check-label" for="trainingCheck${training.id}">${training.training_name}</label>
+            </div>`;
+          });
+          trainingMultiSelect.innerHTML = html;
+          // Select All logic
+          document.getElementById('selectAllTrainings').checked = false;
+          document.getElementById('selectAllTrainings').addEventListener('change', function() {
+            var checked = this.checked;
+            document.querySelectorAll('.training-checkbox').forEach(cb => { cb.checked = checked; });
+          });
+        });
+    });
+    </script>
+    <script>
+    // Parse the faculty analysis ratings data once
+    var facultyTrainingRatings = [];
+    var ratingsDiv = document.getElementById('faculty-training-ratings-data');
+    if (ratingsDiv) {
+      try {
+        facultyTrainingRatings = JSON.parse(ratingsDiv.getAttribute('data-faculty-training-ratings'));
+      } catch (e) {}
+    }
+    function getRatingForTraining(trainingName, facultyName, date) {
+      function norm(s) { return (s || '').trim().toLowerCase(); }
+      console.log(
+        'Comparing:',
+        'training:', norm(trainingName),
+        'faculty:', norm(facultyName),
+        'date:', norm(date),
+        'against:',
+        facultyTrainingRatings.map(r => [
+          norm(r.training),
+          norm(r.faculty_name),
+          norm(r.date)
+        ])
+      );
+      let found = facultyTrainingRatings.find(row =>
+        norm(row.training) === norm(trainingName) &&
+        norm(row.faculty_name) === norm(facultyName)
+        // Temporarily ignore date for debugging
+        // && (row.date ? norm(row.date) === norm(date) : true)
+      );
+      return found ? found.score : '';
+    }
+    function showScheduledTrainingsTable(trainingIds) {
+      const section = document.getElementById('scheduledTrainingsSection');
+      const tableBody = document.querySelector('#scheduledTrainingsTable tbody');
+      if (!trainingIds || trainingIds.length === 0) {
+        section.style.display = 'none';
+        tableBody.innerHTML = '';
+        return;
+      }
+      fetch('/dashboard/api/scheduled-trainings-for-trainings/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || ''
+        },
+        body: JSON.stringify({ training_ids: trainingIds })
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (!data.scheduled_trainings || data.scheduled_trainings.length === 0) {
+            section.style.display = '';
+            tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No scheduled trainings found.</td></tr>';
+            return;
+          }
+          section.style.display = '';
+          tableBody.innerHTML = '';
+          data.scheduled_trainings.forEach(row => {
+            const rating = row.rating !== undefined && row.rating !== null && row.rating !== '' ? row.rating : 'N/A';
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${row.training_name}</td><td>${row.faculty_name}</td><td>${row.faculty_t_no}</td><td>${rating}</td><td>${row.date}</td>`;
+            tableBody.appendChild(tr);
+          });
+          renderScheduledTrainingsChart();
+        })
+        .catch(() => {
+          section.style.display = '';
+          tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Error loading scheduled trainings.</td></tr>';
+          renderScheduledTrainingsChart();
+        });
+    }
+    
+    function renderScheduledTrainingsChart() {
+      const section = document.getElementById('scheduledTrainingsChartSection');
+      const tableBody = document.querySelector('#scheduledTrainingsTable tbody');
+      const rows = Array.from(tableBody.querySelectorAll('tr'));
+      // Collect all rows, including those with N/A rating
+      let data = rows.map(row => {
+        const tds = row.querySelectorAll('td');
+        let ratingVal = tds[3].textContent.trim();
+        let rating = parseFloat(ratingVal);
+        // If rating is N/A or not a number, set to 0 for chart
+        if (isNaN(rating)) rating = 0;
+        return {
+          label: `${tds[1].textContent.trim()} - ${tds[0].textContent.trim()}`,
+          rating: rating
+        };
+      });
+      // Always show the chart section
+      section.style.display = '';
+      // If no data, show a placeholder bar
+      if (data.length === 0) {
+        data = [{ label: 'No Ratings Available', rating: 0 }];
+      }
+      const ctx = document.getElementById('scheduledTrainingsChart').getContext('2d');
+      if (window.scheduledTrainingsChartInstance) {
+        window.scheduledTrainingsChartInstance.destroy();
+      }
+      window.scheduledTrainingsChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.map(d => d.label),
+          datasets: [{
+            label: 'Rating',
+            data: data.map(d => d.rating),
+            backgroundColor: 'rgba(54, 162, 235, 0.7)',
+            borderColor: 'rgba(54, 162, 235, 1)',
+            borderWidth: 1,
+            borderRadius: 8,
+            barPercentage: 0.7,
+            categoryPercentage: 0.7,
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            title: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `Rating: ${context.parsed.x}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              min: 0, max: 5,
+              title: { display: true, text: 'Rating (1–5)' },
+              grid: { color: '#eee' },
+              ticks: { stepSize: 0.5 }
+            },
+            y: {
+              title: { display: true, text: 'Faculty Name - Training Name' },
+              grid: { color: '#f7f7f7' },
+              ticks: { font: { size: 14 } }
+            }
+          }
+        }
+      });
+    }
+    </script>
+</body>
+</html> 

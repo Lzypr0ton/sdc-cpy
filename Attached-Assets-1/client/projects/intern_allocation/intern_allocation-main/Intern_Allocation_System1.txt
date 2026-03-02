@@ -1,0 +1,258 @@
+import streamlit as st
+import pandas as pd
+import bcrypt
+from demo_hashed import users
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.neighbors import KNeighborsClassifier
+
+# Set page config
+st.set_page_config(page_title="AI-Based Interns Allocation & Filtering System", layout="wide")
+
+# Session State Initialization
+if "logged_in" not in st.session_state:
+    st.session_state.logged_in = False
+if "username" not in st.session_state:
+    st.session_state.username = ""
+
+# ----------------------------
+# LOGIN PAGE
+# ----------------------------
+if not st.session_state.logged_in:
+    # Styled Login Page
+    st.markdown("""
+        <div style="text-align:center; padding:20px; background-color:#f0f2f6; border-radius:10px;">
+            <h2 style="color:#1f77b4;">🔐 Welcome to the Intern Allocation System</h2>
+            <p style="font-size:16px; color:gray;">Please enter your credentials to continue</p>
+        </div>
+        <br>
+    """, unsafe_allow_html=True)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        username = st.text_input("👤 Username")
+    with col2:
+        password = st.text_input("🔑 Password", type="password")
+
+    if st.button("Login"):
+        if username in users:
+            stored_hashed_pw = users[username]
+            if bcrypt.checkpw(password.encode('utf-8'), stored_hashed_pw.encode('utf-8')):
+                st.success("✅ Login successful!")
+                st.session_state.logged_in = True
+                st.session_state.username = username
+                st.rerun()
+            else:
+                st.error("❌ Incorrect password.")
+        else:
+            st.error("❌ Username not found.")
+
+# ----------------------------
+# MAIN APP
+# ----------------------------
+else:
+    st.image(r'C:\Users\HP\ML\tata_image.webp', width=1050)
+    st.title("🤖 AI-Based Interns Allocation & Filtering System")
+    st.sidebar.write(f"👋 Welcome, **{st.session_state.username}**")
+    if st.sidebar.button("🚪 Logout"):
+        st.session_state.logged_in = False
+        st.session_state.username = ""
+        st.rerun()
+
+    # Loaders and Savers
+    def load_data():
+        path = r"C:\Users\HP\ML\historical_internship_data.csv"
+        df = pd.read_csv(path)
+        df.columns = [col.strip().lower() for col in df.columns]
+        df = df.apply(lambda col: col.map(lambda x: x.lower().strip() if isinstance(x, str) else x))
+        return df
+
+    def load_guide_data():
+        gpath = r"C:\Users\HP\ML\guide_capacity.csv"
+        df = pd.read_csv(gpath)
+        df.columns = [col.strip().lower().replace(" ", "_") for col in df.columns]
+        return df
+
+    def save_guide_data(df):
+        gpath = r"C:\Users\HP\ML\guide_capacity.csv"
+        df.to_csv(gpath, index=False)
+
+    def save_historical_data(df):
+        path = r"C:\Users\HP\ML\historical_internship_data.csv"
+        df.to_csv(path, index=False)
+
+    def load_request_data():
+        file_path = r"C:\Users\HP\ML\intern_request_data.csv"
+        try:
+            df = pd.read_csv(file_path)
+            df.columns = [col.strip().lower() for col in df.columns]
+        except (FileNotFoundError, pd.errors.EmptyDataError):
+            df = pd.DataFrame(columns=["name", "field", "skills", "year", "project_interest"])
+        return df
+
+    def save_request_data(df):
+        rpath = r"C:\Users\HP\ML\intern_request_data.csv"
+        df.to_csv(rpath, index=False)
+
+    # Session vars
+    for key in ["assigning", "predicted_dept", "predicted_guide", "intern_data", "top_matches", "intern_assigned", "selected_index"]:
+        if key not in st.session_state:
+            st.session_state[key] = None if key != "assigning" else False
+
+    historical_df = load_data()
+    guide_df = load_guide_data()
+
+    # Sidebar Nav
+    mode = st.sidebar.radio("Choose an Option:", ["📋 Filter Past Interns", "🧠 Allocate New Intern"])
+
+    # ------------------
+    # FILTER MODE
+    # ------------------
+    if mode == "📋 Filter Past Interns":
+        st.sidebar.header("🔍 Filter Criteria")
+        filter_conditions = {}
+
+        for col in historical_df.columns:
+            try:
+                unique_values = historical_df[col].dropna().unique()
+                selected = st.sidebar.multiselect(f"{col.title()}", sorted(unique_values))
+                if selected:
+                    filter_conditions[col] = selected
+            except Exception as e:
+                st.warning(f"Skipping column '{col}' due to error: {e}")
+
+        filtered_df = historical_df.copy()
+        for col, values in filter_conditions.items():
+            filtered_df = filtered_df[filtered_df[col].isin(values)]
+
+        st.subheader(f"🌟 Filtered Interns: {len(filtered_df)} records :")
+        st.dataframe(filtered_df, use_container_width=True)
+        st.download_button("Download Filtered Data", filtered_df.to_csv(index=False), file_name="filtered_interns.csv")
+
+    # ------------------
+    # ALLOCATION MODE
+    # ------------------
+    elif mode == "🧠 Allocate New Intern":
+        if not st.session_state.assigning:
+            if st.session_state.intern_assigned:
+                st.success(f"🎉 Intern '{st.session_state.intern_assigned}' assigned successfully!")
+                if st.button("➕ Add Another Intern"):
+                    for key in ["assigning", "predicted_dept", "predicted_guide", "intern_data", "top_matches", "intern_assigned", "selected_index"]:
+                        st.session_state[key] = None if key != "assigning" else False
+                    st.rerun()
+            else:
+                st.subheader("✍️ Enter New Intern Details")
+                request_df = load_request_data()
+                selected_row = None
+
+                st.markdown("#### 📋 Intern Request Data :")
+                st.dataframe(request_df.reset_index(), use_container_width=True, hide_index=True)
+
+                selected_index = st.selectbox("Select a row index to autofill details:", request_df.index)
+                st.session_state.selected_index = selected_index
+                if selected_index is not None:
+                    selected_row = request_df.loc[selected_index]
+
+                col1, col2 = st.columns(2)
+                with col1:
+                    name = st.text_input("Intern Name", selected_row["name"] if selected_row is not None else "")
+                    field = st.text_input("Stream/Field", selected_row["field"] if selected_row is not None else "")
+                    skills = st.text_input("Skills (comma-separated)", selected_row["skills"] if selected_row is not None else "")
+                    priority = st.selectbox("Internship Priority", ["High", "Medium", "Low"])
+                with col2:
+                    year = st.text_input("Year", str(selected_row["year"]) if selected_row is not None else "")
+                    project_interest = st.text_input("Project Interest Keywords", selected_row["project_interest"] if selected_row is not None else "")
+
+                if st.button("🔍 Find Matching Past Interns & Allocate"):
+                    combined_col = historical_df[["field", "skills", "assigned_project"]].fillna("").agg(" ".join, axis=1)
+                    new_intern_combined = f"{field} {skills} {project_interest}"
+
+                    tfidf = TfidfVectorizer()
+                    tfidf_matrix = tfidf.fit_transform(combined_col)
+                    new_vec = tfidf.transform([new_intern_combined])
+                    similarities = cosine_similarity(new_vec, tfidf_matrix).flatten()
+
+                    historical_df["similarity"] = similarities
+                    top_matches = historical_df.sort_values(by="similarity", ascending=False).head(5)
+
+                    model_df = historical_df.dropna(subset=["field", "skills", "assigned_project", "allotted_department", "guide"])
+                    model_df["features"] = model_df[["field", "skills", "assigned_project"]].agg(" ".join, axis=1)
+                    X = TfidfVectorizer().fit_transform(model_df["features"])
+
+                    knn_dept = KNeighborsClassifier(n_neighbors=3)
+                    knn_guide = KNeighborsClassifier(n_neighbors=3)
+                    knn_dept.fit(X, model_df["allotted_department"])
+                    knn_guide.fit(X, model_df["guide"])
+
+                    predicted_dept = knn_dept.predict(tfidf.transform([new_intern_combined]))[0]
+                    predicted_guide = knn_guide.predict(tfidf.transform([new_intern_combined]))[0]
+
+                    st.session_state.predicted_dept = predicted_dept
+                    st.session_state.predicted_guide = predicted_guide
+                    st.session_state.intern_data = {
+                        "name": name,
+                        "field": field,
+                        "skills": skills,
+                        "priority": priority,
+                        "year": year,
+                        "project_interest": project_interest
+                    }
+                    st.session_state.top_matches = top_matches
+                    st.session_state.assigning = True
+                    st.rerun()
+
+        else:
+            st.subheader("✅ Suggested Allocation")
+            st.success(f"Department: {st.session_state.predicted_dept.title()}")
+            st.success(f"Guide: {st.session_state.predicted_guide.title()}")
+
+            st.write("### 🔁 Top Matching Past Interns")
+            st.dataframe(st.session_state.top_matches[["name", "field", "skills", "allotted_department", "guide", "assigned_project", "similarity"]])
+
+            st.write("### 📌 Guide Availability")
+            st.dataframe(guide_df)
+
+            selected_guide = st.selectbox("Select Final Guide", guide_df["guide"].unique())
+
+            if st.button("✅ Assign Intern"):
+                guide_row = guide_df[guide_df["guide"] == selected_guide]
+                if not guide_row.empty:
+                    current = int(guide_row["assigned_interns"].values[0])
+                    max_interns = int(guide_row["max_interns"].values[0])
+                    if current < max_interns:
+                        guide_df.loc[guide_df["guide"] == selected_guide, "assigned_interns"] = current + 1
+                        save_guide_data(guide_df)
+
+                        new_entry = {
+                            "name": st.session_state.intern_data["name"].lower().strip(),
+                            "field": st.session_state.intern_data["field"].lower().strip(),
+                            "skills": st.session_state.intern_data["skills"].lower().strip(),
+                            "priority": st.session_state.intern_data["priority"].lower().strip(),
+                            "year": st.session_state.intern_data["year"].lower().strip(),
+                            "assigned_project": st.session_state.intern_data["project_interest"].lower().strip(),
+                            "allotted_department": st.session_state.predicted_dept.lower().strip(),
+                            "guide": selected_guide.lower().strip(),
+                        }
+
+                        updated_df = pd.read_csv(r"C:\Users\HP\ML\historical_internship_data.csv")
+                        updated_df = pd.concat([updated_df, pd.DataFrame([new_entry])], ignore_index=True)
+                        save_historical_data(updated_df)
+
+                        updated_request_df = pd.read_csv(r"C:\Users\HP\ML\intern_request_data.csv")
+                        updated_request_df = updated_request_df.drop(index=st.session_state.selected_index)
+                        save_request_data(updated_request_df)
+
+                        st.session_state.assigning = False
+                        st.session_state.intern_assigned = new_entry['name'].title()
+                        st.rerun()
+                    else:
+                        st.warning(f"🛑 Guide {selected_guide} has reached their maximum capacity!")
+                else:
+                    st.error("Guide not found!")
+
+            if st.button("❌ Cancel Allocation"):   
+                st.session_state.assigning = False
+                for key in ["predicted_dept", "predicted_guide", "intern_data", "top_matches", "intern_assigned", "selected_index"]:
+                    st.session_state[key] = None    
+                st.session_state.selected_index = None
+                st.rerun()

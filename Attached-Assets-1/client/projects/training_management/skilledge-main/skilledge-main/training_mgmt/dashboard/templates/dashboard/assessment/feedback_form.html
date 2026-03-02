@@ -1,0 +1,410 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}Feedback Form - {{ block.super }}{% endblock %}
+
+{% block content %}
+<!-- TEMPLATE: feedback_form.html | is_beta: {{ is_beta }} -->
+<div class="container-fluid" data-is-beta="{% if is_beta %}true{% else %}false{% endif %}">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="mb-4"><i class="fas fa-file-alt me-2"></i>Schedule Table</h2>
+            
+            <!-- Schedule Table Container -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Training Schedules</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="filter-date" class="form-label">Filter by Date:</label>
+                        <input type="date" id="filter-date" class="form-control" style="max-width: 250px; display: inline-block;">
+                        <button class="btn btn-primary ms-2" onclick="applyDateFilter()">Apply</button>
+                        <button class="btn btn-secondary ms-2" onclick="clearDateFilter()">Clear</button>
+                            </div>
+                    <div id="schedule-table-container">
+                        <div class="text-center">
+                            <div class="spinner-border" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2">Loading schedule data...</p>
+                        </div>
+                        </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .table-responsive {
+        overflow-x: auto;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 5px;
+        justify-content: center;
+    }
+    
+    .btn-sm {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+    }
+    
+    .pagination-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 20px;
+    }
+    
+    .pagination-info {
+        margin: 0 15px;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let totalPages = 1;
+let totalRecords = 0;
+let filterDate = '';
+var IS_BETA = "{{ is_beta|yesno:'true,false' }}" === "true";
+
+// Load schedule table data
+async function loadScheduleTable(page = 1) {
+    try {
+        let url = `/api/schedule-table/?page=${page}`;
+        if (filterDate) {
+            url += `&date=${filterDate}`;
+        }
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+        
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        const data = await response.json();
+        
+        // Update pagination info
+        currentPage = page;
+        totalPages = Math.ceil(data.count / 15);
+        totalRecords = data.count;
+        
+        // Render table
+        renderScheduleTable(data.results);
+        renderPagination();
+        
+    } catch (error) {
+        console.error('Error loading schedule table:', error);
+        document.getElementById('schedule-table-container').innerHTML = 
+            '<div class="alert alert-danger">Error loading schedule data. Please try again.</div>';
+    }
+}
+
+// Render the schedule table
+function renderScheduleTable(schedules) {
+    const container = document.getElementById('schedule-table-container');
+    let isBeta = IS_BETA;
+    
+    if (!schedules || schedules.length === 0) {
+        container.innerHTML = '<div class="alert alert-info">No schedule data available.</div>';
+        return;
+    }
+    
+    let tableHTML = `
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Sr. No</th>
+                        <th>Training</th>
+                        <th>Program</th>
+                        <th>Program Type</th>
+                        <th>Date</th>
+                        <th>P.No</th>
+                        <th>Faculty</th>
+                        <th>Students</th>
+                        <th>Alt Faculty</th>
+                        <th>Alt P.No</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    schedules.forEach((schedule, index) => {
+        const srNo = ((currentPage - 1) * 15) + index + 1;
+        const date = schedule.date ? new Date(schedule.date).toLocaleDateString() : 'N/A';
+        
+        tableHTML += `
+            <tr data-schedule-id="${schedule.id}">
+                <td>${srNo}</td>
+                <td>${schedule.training_name || 'N/A'}</td>
+                <td>${schedule.program_name || 'N/A'}</td>
+                <td>${schedule.program_type || 'N/A'}</td>
+                <td>${date}</td>
+                <td>${schedule.faculty_t_no || 'N/A'}</td>
+                <td>${schedule.faculty_name || 'N/A'}</td>
+                <td>${schedule.students || 'N/A'}</td>
+                <td>${schedule.alt_faculty_name || 'N/A'}</td>
+                <td>${schedule.alt_faculty_t_no || 'N/A'}</td>
+                <td>
+                    <span class="badge bg-${getStatusColor(schedule.status)}">${schedule.status || 'N/A'}</span>
+                </td>
+                <td>
+                    <div class="action-buttons">
+                        {% if not is_beta %}
+                            <button class="btn btn-success btn-sm" onclick="uploadExcel(${schedule.id}, 'feedback')" title="Upload Excel">
+                                <i class="fas fa-upload"></i>
+                            </button>
+                        {% endif %}
+                            <button class="btn btn-info btn-sm" onclick="viewAnalysis(${schedule.id}, 'feedback')" title="View Analysis">
+                                <i class="fas fa-chart-bar"></i>
+                            </button>
+                        {% if not is_beta %}
+                            <button class="btn btn-danger btn-sm" onclick="deleteExcel(${schedule.id})" title="Delete Excel">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+        `;
+    });
+    
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>
+    `;
+    
+    container.innerHTML = tableHTML;
+    // Debug log
+    console.log('isBeta:', isBeta, document.querySelector('.container-fluid').dataset.isBeta);
+    // Ensure buttons are truly disabled for Beta users after DOM update
+    setTimeout(() => {
+        if (isBeta) {
+            container.querySelectorAll('.btn-success[title="Upload Excel"], .btn-danger[title="Delete Excel"]').forEach(btn => {
+                btn.setAttribute('disabled', 'disabled');
+                btn.style.pointerEvents = 'none';
+                btn.style.opacity = '0.5';
+                btn.title = 'Not allowed for your role';
+            });
+        }
+    }, 0);
+}
+
+// Render pagination controls
+function renderPagination() {
+    const container = document.getElementById('schedule-table-container');
+    const paginationHTML = `
+        <div class="pagination-container">
+            <button class="btn btn-outline-primary" onclick="loadScheduleTable(1)" ${currentPage === 1 ? 'disabled' : ''}>
+                <i class="fas fa-angle-double-left"></i> First
+            </button>
+            <button class="btn btn-outline-primary" onclick="loadScheduleTable(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>
+                <i class="fas fa-angle-left"></i> Previous
+            </button>
+            <div class="pagination-info">
+                Page ${currentPage} of ${totalPages} (${totalRecords} total records)
+            </div>
+            <button class="btn btn-outline-primary" onclick="loadScheduleTable(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>
+                Next <i class="fas fa-angle-right"></i>
+            </button>
+            <button class="btn btn-outline-primary" onclick="loadScheduleTable(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}>
+                Last <i class="fas fa-angle-double-right"></i>
+            </button>
+        </div>
+    `;
+    
+    container.insertAdjacentHTML('beforeend', paginationHTML);
+}
+
+// Get status color for badges
+function getStatusColor(status) {
+    switch(status?.toLowerCase()) {
+        case 'completed': return 'success';
+        case 'planned': return 'primary';
+        case 'cancelled': return 'danger';
+        case 'postpone': 
+        case 'postponed': return 'warning';
+        default: return 'secondary';
+    }
+}
+
+// Upload Excel function
+function uploadExcel(scheduleId, category = 'feedback') {
+    // Create file input
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.xlsx,.xls';
+    fileInput.style.display = 'none';
+    
+    fileInput.onchange = async function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('schedule_id', scheduleId);
+        formData.append('category', category);
+        
+        try {
+            const response = await fetch(`/dashboard/api/schedules/${scheduleId}/upload-excel/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: formData
+            });
+            
+            if (response.ok) {
+                const result = await response.json();
+                if (result.success) {
+                    // Show success message
+                    showUploadSuccess(scheduleId, result.filename);
+                } else {
+                    alert('Error uploading file: ' + result.error);
+                }
+            } else {
+                alert('Error uploading file. Please try again.');
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            alert('Error uploading file. Please try again.');
+        }
+    };
+    
+    document.body.appendChild(fileInput);
+    fileInput.click();
+    document.body.removeChild(fileInput);
+}
+
+// Show upload success with analysis button
+function showUploadSuccess(scheduleId, filename) {
+    // Find the action buttons cell for this schedule
+    const actionCell = document.querySelector(`tr[data-schedule-id="${scheduleId}"] .action-buttons`);
+    if (actionCell) {
+        actionCell.innerHTML = `
+            <button class="btn btn-success btn-sm" onclick="uploadExcel(${scheduleId}, 'feedback')" title="Upload Excel">
+                <i class="fas fa-upload"></i>
+            </button>
+            <button class="btn btn-info btn-sm" onclick="viewAnalysis(${scheduleId}, 'feedback')" title="View Analysis">
+                <i class="fas fa-chart-bar"></i>
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="deleteExcel(${scheduleId})" title="Delete Excel">
+                <i class="fas fa-trash"></i>
+            </button>
+        `;
+    }
+    
+    // Show success message only (no View Analysis button in alert)
+    const successAlert = document.createElement('div');
+    successAlert.className = 'alert alert-success alert-dismissible fade show';
+    successAlert.innerHTML = `
+        <i class="fas fa-check-circle me-2"></i>
+        Excel file uploaded successfully!
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    `;
+    
+    // Insert alert at the top of the table container
+    const container = document.getElementById('schedule-table-container');
+    container.insertBefore(successAlert, container.firstChild);
+    
+    // Auto-dismiss after 5 seconds
+    setTimeout(() => {
+        if (successAlert.parentNode) {
+            successAlert.remove();
+        }
+    }, 5000);
+}
+
+// View Analysis function
+function viewAnalysis(scheduleId, category = 'feedback') {
+    window.open(`/dashboard/analysis/${category}/${scheduleId}/`, '_blank');
+}
+
+// Delete Excel function
+function deleteExcel(scheduleId, category = 'feedback') {
+    if (confirm('Are you sure you want to delete the Excel file for this schedule?')) {
+        const formData = new FormData();
+        formData.append('category', category);
+        fetch(`/dashboard/api/schedules/${scheduleId}/delete-excel/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                // Show success message
+                const successAlert = document.createElement('div');
+                successAlert.className = 'alert alert-success alert-dismissible fade show';
+                successAlert.innerHTML = `
+                    <i class="fas fa-check-circle me-2"></i>
+                    Excel file deleted successfully!
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                const container = document.getElementById('schedule-table-container');
+                container.insertBefore(successAlert, container.firstChild);
+                setTimeout(() => { if (successAlert.parentNode) { successAlert.remove(); } }, 5000);
+                // Optionally, refresh the table
+                loadScheduleTable(currentPage);
+            } else {
+                alert('Error deleting file: ' + result.error);
+            }
+        })
+        .catch(error => {
+            alert('Error deleting file. Please try again.');
+        });
+    }
+}
+
+// Get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+// Load table when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    const isBeta = document.querySelector('.container-fluid').dataset.isBeta === 'true';
+    loadScheduleTable(1);
+});
+
+function applyDateFilter() {
+    filterDate = document.getElementById('filter-date').value;
+    loadScheduleTable(1);
+}
+
+function clearDateFilter() {
+    filterDate = '';
+    document.getElementById('filter-date').value = '';
+    loadScheduleTable(1);
+}
+</script>
+{% endblock %} 

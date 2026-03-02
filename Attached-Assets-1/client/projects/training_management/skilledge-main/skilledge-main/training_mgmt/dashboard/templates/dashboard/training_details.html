@@ -1,0 +1,592 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ training.name }} - Details{% endblock %}
+
+{% block content %}
+<style>
+.tata-blue-btn {
+    background-color: #0066CC !important;
+    color: #fff !important;
+    border: none !important;
+}
+.tata-blue-btn:hover, .tata-blue-btn:focus {
+    background-color: #005bb5 !important;
+    color: #fff !important;
+}
+.card-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+#trainingForm .input-group .form-control {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+#trainingForm .input-group .btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+.faculty-member {
+    background: #f8f9fa;
+}
+#facultyList .faculty-member h6 {
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+#facultyList .faculty-member small {
+    font-size: 0.95rem;
+}
+#facultyList .btn-warning {
+    background: #ffc107;
+    border: none;
+    color: #222;
+}
+#facultyList .btn-danger {
+    background: #dc3545;
+    border: none;
+}
+#facultyList .btn-outline-danger, #facultyList .btn-outline-secondary {
+    padding: 0.2rem 0.7rem;
+    font-size: 0.95rem;
+}
+#facultyList .inline-confirm {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+}
+</style>
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>{{ training.name }}</h2>
+        {% if training.program_type == 'Calendar Program' %}
+            <a href="{% url 'dashboard:calendar_programs' %}" class="btn btn-secondary" style="margin-left: 1rem;">
+                <i class="fas fa-arrow-left"></i> Back to Programs
+            </a>
+        {% else %}
+            <a href="{% url 'dashboard:non_calendar_programs' %}" class="btn btn-secondary" style="margin-left: 1rem;">
+                <i class="fas fa-arrow-left"></i> Back to Programs
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- Training Details -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Training Details</h5>
+                    <form id="trainingForm">
+                        <!-- Training Name with Edit functionality -->
+                        <div class="mb-3">
+                            <label class="form-label">Training Name</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="trainingName" value="{{ training.training_name }}" readonly>
+                                <button type="button" class="btn btn-outline-secondary" id="editTrainingNameBtn" onclick="enableTrainingNameEdit()">Edit</button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Content</label>
+                            <textarea class="form-control" id="trainingContent" rows="3" placeholder="Enter content...">{% if training.content %}{{ training.content }}{% endif %}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Benefit</label>
+                            <textarea class="form-control" id="trainingBenefit" rows="3" placeholder="Enter benefits...">{% if training.benefits %}{{ training.benefits }}{% endif %}</textarea>
+                        </div>
+                        <button type="button" class="btn tata-blue-btn" id="saveTrainingBtn">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Faculty Members</h5>
+                    <div id="facultyList">
+                        {% for faculty in faculty %}
+                            <div class="faculty-member d-flex justify-content-between align-items-center mb-2" id="faculty-{{ faculty.id }}">
+                                <div>
+                                    <h6 class="mb-1 faculty-name">{{ faculty.name }}</h6>
+                                    <small class="text-muted faculty-dept">{{ faculty.faculty_dept|default:'-' }}</small>
+                                    {% if faculty.faculty_t_no %}
+                                    <br><small class="text-muted faculty-tno">T. No: {{ faculty.faculty_t_no }}</small>
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex gap-2 faculty-action-btns" id="faculty-action-btns-{{ faculty.id }}">
+                                    <button class="btn btn-sm btn-outline-primary edit-faculty-btn" data-faculty-id="{{ faculty.id }}">Edit</button>
+                                    <button class="btn btn-sm btn-outline-danger delete-faculty-btn" data-faculty-id="{{ faculty.id }}" data-faculty-name="{{ faculty.name }}">Delete</button>
+                                </div>
+                                <span class="inline-confirm" id="faculty-confirm-{{ faculty.id }}" style="display:none;">
+                                    <button class="btn btn-sm btn-outline-danger me-1 confirm-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Confirm</button>
+                                    <button class="btn btn-sm btn-outline-secondary cancel-delete-faculty-btn" data-faculty-id="{{ faculty.id }}">Cancel</button>
+                                </span>
+                            </div>
+                        {% empty %}
+                            <div class="text-muted">No faculty members assigned to this training.</div>
+                        {% endfor %}
+                    </div>
+                    <button class="btn btn-success mt-3" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+                        <i class="fas fa-plus"></i> Add Faculty Member
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Faculty Modal -->
+<div class="modal fade" id="addFacultyModal" tabindex="-1" aria-labelledby="addFacultyModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addFacultyModalLabel">Add Faculty Member</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addFacultyForm">
+                    <input type="hidden" name="training_id" value="{{ training.id }}">
+                    <div class="mb-3">
+                        <label for="facultyName" class="form-label">Faculty Name</label>
+                        <input type="text" class="form-control" id="facultyName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="facultyTNo" class="form-label">Faculty T. No</label>
+                        <input type="text" class="form-control" id="facultyTNo" name="faculty_t_no">
+                    </div>
+                    <div class="mb-3">
+                        <label for="facultyDept" class="form-label">Faculty Department</label>
+                        <input type="text" class="form-control" id="facultyDept" name="faculty_dept">
+                    </div>
+                    <div class="text-end">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add Faculty</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+  <div id="toastMsg" class="toast align-items-center text-bg-primary border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="toastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function updateTraining() {
+    const data = {
+        name: document.getElementById('trainingName').value,
+        content: document.getElementById('trainingContent').value,
+        benefits: document.getElementById('trainingBenefit').value
+    };
+    
+    const saveButton = document.getElementById('saveTrainingBtn');
+    if (!saveButton) return;
+    
+    const originalText = saveButton.innerHTML;
+    saveButton.disabled = true;
+    saveButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+    
+    fetch(`/dashboard/trainings/{{ training.id }}/update/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            showToast('Training updated successfully!', true);
+            if (data.training) {
+                document.getElementById('trainingName').value = data.training.name;
+                document.getElementById('trainingContent').value = data.training.content || '';
+                document.getElementById('trainingBenefit').value = data.training.benefits || '';
+            }
+        } else {
+            throw new Error(data.error || 'Failed to update training');
+        }
+    })
+    .catch(error => {
+        showToast('Error updating training: ' + error.message, false);
+    })
+    .finally(() => {
+        saveButton.disabled = false;
+        saveButton.innerHTML = originalText;
+    });
+}
+
+function showToast(message, isSuccess=true, duration=3000) {
+    const toastMsg = document.getElementById('toastMsg');
+    const toastBody = document.getElementById('toastBody');
+    toastBody.textContent = message;
+    toastMsg.classList.remove('text-bg-primary', 'text-bg-danger', 'text-bg-success');
+    toastMsg.classList.add(isSuccess ? 'text-bg-success' : 'text-bg-danger');
+    const toast = new bootstrap.Toast(toastMsg, { delay: duration });
+    toast.show();
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function enableTrainingNameEdit() {
+    document.getElementById('trainingName').removeAttribute('readonly');
+    document.getElementById('trainingName').focus();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM Content Loaded - Initializing event listeners');
+    
+    // Save Changes button
+    const saveBtn = document.getElementById('saveTrainingBtn');
+    console.log('Save button element:', saveBtn);
+    
+    if (saveBtn) {
+        console.log('Adding click event listener to save button');
+        saveBtn.addEventListener('click', function(e) {
+            console.log('Save button clicked');
+            e.preventDefault();
+            
+            // Get form data
+            const name = document.getElementById('trainingName').value;
+            const content = document.getElementById('trainingContent').value;
+            const benefits = document.getElementById('trainingBenefit').value;
+            
+            console.log('Form data:', { name, content, benefits });
+            
+            const data = {
+                name: name,
+                content: content,
+                benefits: benefits
+            };
+            
+            const originalText = this.innerHTML;
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+            
+            // Get CSRF token
+            const csrfToken = getCookie('csrftoken');
+            console.log('CSRF Token:', csrfToken);
+            
+            const url = `/dashboard/trainings/{{ training.id }}/update/`;
+            console.log('Making request to:', url);
+            
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken,
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Response data:', data);
+                if (data.success) {
+                    showToast('Training updated successfully!', true);
+                    if (data.training) {
+                        document.getElementById('trainingName').value = data.training.name;
+                        document.getElementById('trainingContent').value = data.training.content || '';
+                        document.getElementById('trainingBenefit').value = data.training.benefits || '';
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to update training');
+                }
+            })
+            .catch(error => {
+                console.error('Error in update:', error);
+                showToast('Error updating training: ' + error.message, false);
+            })
+            .finally(() => {
+                this.disabled = false;
+                this.innerHTML = originalText;
+            });
+        });
+    } else {
+        console.error('Save button not found in the DOM');
+    }
+
+    // Edit faculty buttons
+    document.querySelectorAll('.edit-faculty-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const facultyDiv = document.getElementById('faculty-' + facultyId);
+            if (!facultyDiv) return;
+
+            const nameEl = facultyDiv.querySelector('.faculty-name');
+            const deptEl = facultyDiv.querySelector('.faculty-dept');
+            const tnoEl = facultyDiv.querySelector('.faculty-tno');
+            if (!nameEl || !deptEl) return;
+
+            const currentName = nameEl.textContent;
+            const currentDept = deptEl.textContent;
+            const currentTNo = tnoEl ? tnoEl.textContent.replace('T. No: ', '') : '';
+
+            // Store the original content
+            const originalContent = facultyDiv.innerHTML;
+
+            // Create edit form
+            facultyDiv.innerHTML = `
+                <form class='row g-2 edit-faculty-form'>
+                    <div class='col-4'>
+                        <input type='text' class='form-control' name='name' value='${currentName}' required>
+                    </div>
+                    <div class='col-4'>
+                        <input type='text' class='form-control' name='faculty_t_no' value='${currentTNo}'>
+                    </div>
+                    <div class='col-4'>
+                        <input type='text' class='form-control' name='faculty_dept' value='${currentDept}'>
+                    </div>
+                    <div class='col-12 mt-2'>
+                        <button type='submit' class='btn btn-primary btn-sm'>Save</button>
+                        <button type='button' class='btn btn-secondary btn-sm cancel-edit-faculty'>Cancel</button>
+                    </div>
+                </form>
+            `;
+
+            // Handle cancel button
+            const cancelBtn = facultyDiv.querySelector('.cancel-edit-faculty');
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    facultyDiv.innerHTML = originalContent;
+                    // Reattach event listeners to the restored buttons
+                    attachFacultyButtonListeners(facultyId);
+                });
+            }
+
+            // Handle form submission
+            const form = facultyDiv.querySelector('.edit-faculty-form');
+            if (form) {
+                form.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const submitBtn = this.querySelector('button[type="submit"]');
+                    if (submitBtn) submitBtn.disabled = true;
+
+                    const formData = new FormData(this);
+                    fetch(`/faculty/${facultyId}/edit/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': getCookie('csrftoken')
+                        },
+                        body: JSON.stringify({
+                            name: formData.get('name'),
+                            faculty_t_no: formData.get('faculty_t_no'),
+                            faculty_dept: formData.get('faculty_dept')
+                        })
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            showToast('Faculty updated successfully!', true);
+                            location.reload();
+                        } else {
+                            throw new Error(data.error || 'Failed to update faculty');
+                        }
+                    })
+                    .catch(error => {
+                        showToast(error.message || 'Error updating faculty', false);
+                        if (submitBtn) submitBtn.disabled = false;
+                    });
+                });
+            }
+        });
+    });
+
+    // Function to reattach event listeners after canceling edit
+    function attachFacultyButtonListeners(facultyId) {
+        const editBtn = document.querySelector(`.edit-faculty-btn[data-faculty-id="${facultyId}"]`);
+        const deleteBtn = document.querySelector(`.delete-faculty-btn[data-faculty-id="${facultyId}"]`);
+        
+        if (editBtn) {
+            editBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                // ... edit button click handler ...
+            });
+        }
+        
+        if (deleteBtn) {
+            deleteBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+                const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+                
+                if (actionBtns) actionBtns.style.display = 'none';
+                if (confirmDiv) confirmDiv.style.display = 'inline-block';
+            });
+        }
+    }
+
+    // Delete faculty buttons
+    document.querySelectorAll('.delete-faculty-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+            const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+            
+            if (actionBtns) actionBtns.style.display = 'none';
+            if (confirmDiv) confirmDiv.style.display = 'inline-block';
+            
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                if (confirmDiv && confirmDiv.style.display === 'inline-block') {
+                    if (actionBtns) actionBtns.style.display = 'flex';
+                    confirmDiv.style.display = 'none';
+                }
+            }, 5000);
+        });
+    });
+
+    // Confirm delete buttons
+    document.querySelectorAll('.confirm-delete-faculty-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const facultyDiv = document.getElementById('faculty-' + facultyId);
+            const deleteBtn = document.querySelector(`.delete-faculty-btn[data-faculty-id="${facultyId}"]`);
+            
+            if (deleteBtn) deleteBtn.disabled = true;
+            
+            fetch(`/faculty/${facultyId}/remove/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    if (facultyDiv) {
+                        facultyDiv.style.transition = 'opacity 0.3s ease-out';
+                        facultyDiv.style.opacity = '0';
+                        setTimeout(() => {
+                            facultyDiv.remove();
+                            showToast('Faculty deleted successfully!', true);
+                        }, 300);
+                    } else {
+                        location.reload();
+                    }
+                } else {
+                    throw new Error(data.error || 'Failed to delete faculty');
+                }
+            })
+            .catch(error => {
+                showToast(error.message || 'Error deleting faculty', false);
+                if (deleteBtn) deleteBtn.disabled = false;
+                const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+                const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+                if (actionBtns) actionBtns.style.display = 'flex';
+                if (confirmDiv) confirmDiv.style.display = 'none';
+            });
+        });
+    });
+
+    // Cancel delete buttons
+    document.querySelectorAll('.cancel-delete-faculty-btn').forEach(function(btn) {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const facultyId = this.getAttribute('data-faculty-id');
+            const actionBtns = document.getElementById('faculty-action-btns-' + facultyId);
+            const confirmDiv = document.getElementById('faculty-confirm-' + facultyId);
+            
+            if (actionBtns) actionBtns.style.display = 'flex';
+            if (confirmDiv) confirmDiv.style.display = 'none';
+        });
+    });
+
+    // Edit Training Name button
+    const editBtn = document.getElementById('editTrainingNameBtn');
+    if (editBtn) {
+        editBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('trainingName');
+            if (nameInput) {
+                nameInput.removeAttribute('readonly');
+                nameInput.focus();
+            }
+        });
+    }
+
+    // Add Faculty form
+    const addFacultyForm = document.getElementById('addFacultyForm');
+    if (addFacultyForm) {
+        addFacultyForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const form = e.target;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (!submitBtn) return;
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Adding...';
+            const formData = new FormData(form);
+            const data = {
+                name: formData.get('name'),
+                faculty_t_no: formData.get('faculty_t_no'),
+                faculty_dept: formData.get('faculty_dept'),
+                training_id: formData.get('training_id')
+            };
+            fetch(`/trainings/${formData.get('training_id')}/add-faculty/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addFacultyModal'));
+                    if (modal) modal.hide();
+                    showToast('Faculty added successfully!', true);
+                    location.reload();
+                } else {
+                    throw new Error(data.error || 'Failed to add faculty');
+                }
+            })
+            .catch(error => {
+                showToast(error.message || 'Error adding faculty', false);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnText;
+            });
+        });
+    }
+});
+</script>
+{% endblock %} 

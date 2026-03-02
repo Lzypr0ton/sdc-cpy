@@ -1,0 +1,430 @@
+{% extends 'dashboard/base.html' %}
+{% load static %}
+
+{% block title %}{{ program_type }} Programs - Training Management System{% endblock %}
+
+{% block content %}
+<style>
+.programs-table-container {
+    max-width: 700px;
+    margin: 2.5rem auto 0 auto;
+}
+.programs-table-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+}
+.programs-table-heading {
+    font-size: 2.4rem;
+    font-weight: 700;
+    margin: 0;
+}
+.programs-table-filter {
+    margin-left: 1.5rem;
+    min-width: 100px;
+}
+.programs-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    overflow: hidden;
+}
+.programs-table th, .programs-table td {
+    padding: 1.1rem 1.2rem;
+    font-size: 1.08rem;
+    border-bottom: 1px solid #f0f0f0;
+}
+.programs-table th {
+    background: #fafbfc;
+    font-weight: 600;
+    border-bottom: 2px solid #e0e0e0;
+}
+.programs-table tr:last-child td {
+    border-bottom: none;
+}
+.programs-table td {
+    vertical-align: middle;
+}
+.programs-table .view-btn {
+    background: #fff;
+    color: #1976d2;
+    border: 1.5px solid #1976d2;
+    border-radius: 8px;
+    padding: 0.4rem 1.1rem;
+    font-size: 1rem;
+    font-weight: 500;
+    transition: background 0.15s, color 0.15s;
+}
+.programs-table .view-btn:hover {
+    background: #1976d2;
+    color: #fff;
+}
+.programs-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+    gap: 0.5rem;
+}
+.programs-pagination .page-link {
+    border: none;
+    background: none;
+    color: #1976d2;
+    font-size: 1.1rem;
+    border-radius: 6px;
+    padding: 0.4rem 0.9rem;
+    transition: background 0.15s, color 0.15s;
+}
+.programs-pagination .active .page-link, .programs-pagination .page-link.active {
+    background: #1976d2;
+    color: #fff;
+}
+.programs-pagination .page-item.disabled .page-link {
+    color: #bbb;
+}
+</style>
+<div class="programs-table-container">
+    <div class="programs-table-header-row">
+        <div class="programs-table-heading">{{ program_type }} Programs</div>
+        <button class="btn btn-success" id="addProgramBtn">+ Add Program</button>
+        <button class="btn btn-outline-secondary programs-table-filter">Filter</button>
+    </div>
+    <hr style="margin-bottom: 2rem;">
+    <div class="table-responsive">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Training Name</th>
+                    <th>Medium</th>
+                    <th>Area</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for training in trainings %}
+                <tr>
+                    <td>{{ training.training_name }}</td>
+                    <td>{{ training.medium }}</td>
+                    <td>{{ training.area }}</td>
+                    <td>
+                        <a href="{% url 'dashboard:training_details' training.id %}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-eye"></i> View Details
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center">No {{ program_type|lower }} programs found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if programs.has_other_pages %}
+    <nav class="programs-pagination" aria-label="Programs pagination">
+        <ul class="pagination">
+            {% if programs.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ programs.previous_page_number }}" aria-label="Previous">&lt;</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">&lt;</span></li>
+            {% endif %}
+            {% for num in programs.paginator.page_range %}
+            {% if programs.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% else %}
+            <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+            {% endif %}
+            {% endfor %}
+            {% if programs.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ programs.next_page_number }}" aria-label="Next">&gt;</a>
+            </li>
+            {% else %}
+            <li class="page-item disabled"><span class="page-link">&gt;</span></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<!-- Add Program Modal -->
+<div class="modal fade" id="addProgramModal" tabindex="-1" aria-labelledby="addProgramModalLabel">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="addProgramModalLabel">Add New Program</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="programTypeStep">
+          <label class="form-label">Choose Program Type:</label>
+          <div class="d-flex gap-2 mb-3">
+            <button type="button" class="btn btn-outline-primary program-type-option" data-type="SHE">SHE</button>
+            <button type="button" class="btn btn-outline-primary program-type-option" data-type="CB">CB</button>
+            <button type="button" class="btn btn-outline-primary program-type-option" data-type="F&T">F&T</button>
+          </div>
+        </div>
+        <form id="addProgramForm" style="display:none;">
+          <input type="hidden" name="program_type" id="programTypeInput">
+          <div class="mb-3">
+            <label for="programName" class="form-label">Program Name</label>
+            <input type="text" class="form-control" id="programName" name="name" required>
+          </div>
+          <div class="mb-3">
+            <label for="programDescription" class="form-label">Description</label>
+            <textarea class="form-control" id="programDescription" name="description" rows="1" style="resize: none;"></textarea>
+          </div>
+          <div class="mb-3">
+            <label for="facultyName" class="form-label">Faculty Name</label>
+            <input type="text" class="form-control" id="facultyName" name="faculty_name">
+          </div>
+          <div class="mb-3">
+            <label for="facultyTNo" class="form-label">Faculty T. No</label>
+            <input type="text" class="form-control" id="facultyTNo" name="faculty_t_no">
+          </div>
+          <div class="mb-3">
+            <label for="facultyDept" class="form-label">Faculty Department</label>
+            <input type="text" class="form-control" id="facultyDept" name="faculty_dept">
+          </div>
+          <button type="submit" class="btn btn-primary">Add Program</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+(function() {
+  // Private variables
+  let modalInstance = null;
+
+  function initializeModal() {
+    const modalEl = document.getElementById('addProgramModal');
+    if (!modalEl) {
+      console.error('Modal element not found');
+      return null;
+    }
+
+    // Clean up any existing modal
+    if (modalInstance) {
+      try {
+        modalInstance.dispose();
+      } catch (e) {
+        console.warn('Error disposing modal:', e);
+      }
+      modalInstance = null;
+    }
+
+    try {
+      modalInstance = new bootstrap.Modal(modalEl, {
+        backdrop: 'static',
+        keyboard: false
+      });
+      return modalInstance;
+    } catch (e) {
+      console.error('Error initializing modal:', e);
+      return null;
+    }
+  }
+
+  function showModal() {
+    const modal = initializeModal();
+    if (!modal) {
+      console.error('Failed to initialize modal');
+      return;
+    }
+
+    const modalEl = document.getElementById('addProgramModal');
+    if (!modalEl) {
+      console.error('Modal element not found after initialization');
+      return;
+    }
+
+    // Reset form state
+    document.getElementById('programTypeStep').style.display = '';
+    document.getElementById('addProgramForm').style.display = 'none';
+    document.getElementById('addProgramForm').reset();
+
+    // Remove inert when modal opens
+    modalEl.removeAttribute('inert');
+    
+    // Show modal with error handling
+    try {
+      modal.show();
+      
+      // Focus first focusable element after modal is shown
+      setTimeout(() => {
+        if (!modalEl.isConnected) {
+          console.warn('Modal element no longer in DOM');
+          return;
+        }
+        const firstFocusable = modalEl.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        if (firstFocusable) {
+          firstFocusable.focus();
+        }
+      }, 100);
+    } catch (e) {
+      console.error('Error showing modal:', e);
+    }
+  }
+
+  function hideModal() {
+    if (!modalInstance) return;
+    
+    try {
+      const modalEl = document.getElementById('addProgramModal');
+      if (modalEl) {
+        modalEl.setAttribute('inert', '');
+      }
+      modalInstance.hide();
+    } catch (e) {
+      console.error('Error hiding modal:', e);
+    }
+  }
+
+  function cleanupModal() {
+    // Reset form and state
+    const form = document.getElementById('addProgramForm');
+    if (form) {
+      form.reset();
+    }
+    
+    const typeStep = document.getElementById('programTypeStep');
+    if (typeStep) {
+      typeStep.style.display = '';
+    }
+    
+    if (form) {
+      form.style.display = 'none';
+    }
+    
+    // Clean up modal instance
+    if (modalInstance) {
+      try {
+        modalInstance.dispose();
+      } catch (e) {
+        console.warn('Error disposing modal:', e);
+      }
+      modalInstance = null;
+    }
+    
+    // Return focus to trigger button
+    const triggerButton = document.getElementById('addProgramBtn');
+    if (triggerButton?.focus) {
+      try {
+        triggerButton.focus();
+      } catch (e) {
+        console.warn('Error focusing trigger button:', e);
+      }
+    }
+  }
+
+  // Event Listeners
+  document.getElementById('addProgramBtn')?.addEventListener('click', showModal);
+
+  document.addEventListener('click', function(e) {
+    if (e.target.matches('#addProgramModal .btn-close')) {
+      e.preventDefault();
+      hideModal();
+    }
+  });
+
+  document.getElementById('addProgramModal')?.addEventListener('hidden.bs.modal', cleanupModal);
+
+  // Handle category selection
+  document.addEventListener('click', function(e) {
+    if (e.target.matches('#chooseCategoryTypeBtn')) {
+      const categoryInput = document.getElementById('programCategoryInput');
+      const hiddenCategoryInput = document.getElementById('hiddenCategoryInput');
+      if (categoryInput && hiddenCategoryInput) {
+        hiddenCategoryInput.value = categoryInput.value;
+        document.getElementById('programTypeStep').style.display = 'none';
+        document.getElementById('addProgramForm').style.display = '';
+      }
+    }
+  });
+
+  // Handle form submission
+  document.addEventListener('submit', function(e) {
+    if (e.target.matches('#addProgramForm')) {
+      e.preventDefault();
+      const form = e.target;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const originalBtnText = submitBtn.innerHTML;
+      
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = 'Adding...';
+      
+      const formData = new FormData(form);
+      formData.append('program_type',document.getElementById('programTypeInput').value);
+      
+      fetch('{% url "dashboard:add_program" %}', {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: formData
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.success) {
+          hideModal();
+          location.reload();
+        }
+      })
+      .catch(err => {
+        console.error(err);
+      })
+      .finally(() => {     // 👈 ADD THIS HERE
+         submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+
+      });
+      
+      
+    }
+  });
+})();
+
+// Keep existing toast and delete functionality
+function showToast(message, isSuccess=true, duration=3000) {
+  // ... existing toast code ...
+}
+
+// ... rest of the existing code ...
+// ✅ FIX: Program type selection (SHE / CB / F&T)
+document.addEventListener('click', function (e) {
+  if (e.target.classList.contains('program-type-option')) {
+
+    // remove active state from all
+    document.querySelectorAll('.program-type-option').forEach(btn => {
+      btn.classList.remove('active', 'btn-primary');
+      btn.classList.add('btn-outline-primary');
+    });
+
+    // activate clicked button
+    e.target.classList.remove('btn-outline-primary');
+    e.target.classList.add('btn-primary', 'active');
+
+    // set hidden input value
+
+
+    
+    document.getElementById('programTypeInput').value =
+      e.target.getAttribute('data-type');
+
+    // move to next step
+    document.getElementById('programTypeStep').style.display = 'none';
+    document.getElementById('addProgramForm').style.display = 'block';
+  }
+});
+
+</script>
+{% endblock %}
+{% endblock %}  

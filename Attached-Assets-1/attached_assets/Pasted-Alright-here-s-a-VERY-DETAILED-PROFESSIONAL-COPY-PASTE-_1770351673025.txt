@@ -1,0 +1,121 @@
+Alright, here’s a **VERY DETAILED, PROFESSIONAL, COPY-PASTE READY PROMPT FOR REPLIT AI**, exactly aligned with **Tata Motors SDC Dashboard**, and **STRICTLY single HTML, single CSS, single JS** as you asked. This is meant to extract a **near-exact enterprise dashboard UI**, not a toy project.
+
+---
+
+### ✅ **REPLIT AI PROMPT (DETAILED & PROFESSIONAL)**
+
+Create a **Tata Motors – Self Development Centre (SDC) Web Dashboard** using **ONLY ONE HTML FILE, ONE CSS FILE, AND ONE JAVASCRIPT FILE**.
+No frameworks, no backend, no libraries. Pure **HTML, CSS, JavaScript**.
+
+The dashboard must follow **Tata Motors corporate theme**: deep blue, white, light grey, subtle red accents. Clean, premium, enterprise-grade UI suitable for an internal corporate portal.
+
+#### HEADER & BRANDING
+
+* Fixed header at the top
+* Left side: **SDC / Tata Motors logo**
+* Center: “TATA MOTORS – SELF DEVELOPMENT CENTRE”
+* Right side: navigation links
+  (Dashboard, Training Calendar, Internship, Live Board, Library, Hall Booking, Login)
+* Smooth hover animations on menu items
+
+#### HERO / BANNER SECTION
+
+* Full-width hero section
+* **Automatic image slider** (minimum 4–5 images, sliding every 4–5 seconds)
+* Smooth fade or slide transition using JavaScript
+* Responsive for mobile, tablet, and desktop
+
+#### LIVE BOARD SECTION
+
+* Dedicated **Live Board** card
+* Shows:
+
+  * Current Date & Time (auto-updating with JS)
+  * Today’s Training Schedule
+  * Status tags: *Yet to Start / In Progress / Completed*
+* Professional TV-display friendly layout
+
+#### UPCOMING TRAINING PANEL
+
+* Card-based design on the right or below slider
+* Include:
+
+  * Training Name
+  * Date
+  * Venue
+  * Faculty
+  * Duration
+* Clean typography and icons (CSS-based, no external icon libraries)
+
+#### DASHBOARD MODULES / CARDS
+
+Create clickable cards for:
+
+* Intern Allocation System
+* Employee Performance Tracker
+* Student Records & Attendance
+* Student Tests Management
+* Training & Management System
+* Management Display System
+
+Each card should include:
+
+* Title
+* Short description
+* Hover elevation effect
+* Professional spacing and alignment
+
+#### FOOTER
+
+* Sticky footer or bottom footer
+* Copyright:
+  “© Tata Motors – Self Development Centre. All Rights Reserved.”
+* Minimal and clean
+
+#### CSS REQUIREMENTS
+
+* Modern font stack (system fonts only)
+* Card-based layout
+* Smooth transitions
+* Responsive grid (CSS Grid / Flexbox)
+* Corporate, minimal, readable
+* No inline CSS
+
+#### JAVASCRIPT REQUIREMENTS
+
+* Image slider logic
+* Live clock & date
+* Basic interactivity (hover effects if needed)
+* Clean, well-commented JS
+* No external libraries
+
+#### IMPORTANT CONSTRAINTS
+
+* ONLY 3 FILES:
+
+  * `index.html`
+  * `style.css`
+  * `script.js`
+* Code must be clean, commented, and professional
+* UI must look suitable for **Tata Motors internal enterprise use**
+* Mobile + desktop responsive
+* No backend, no API calls
+
+---
+
+### 💡 PRO TIP (DO THIS IN REPLIT)
+
+* Choose **HTML, CSS, JS** template
+* Paste this prompt into **Replit AI**
+* Let it generate all three files
+
+---
+
+If you want, next I can:
+
+* 🔹 Optimize it for **TV Live Board display**
+* 🔹 Convert same UI into **Flask / Django**
+* 🔹 Improve animation smoothness
+* 🔹 Make it pixel-perfect Tata-style
+
+Just tell me 🔥

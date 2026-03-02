@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TATA MOTORS – Live Schedule Board</title>
+
+    <link rel="stylesheet" href="/static/css/live_board.css">
+    <script src="/static/js/live_board.js" defer></script>
+</head>
+
+<body>
+
+<!-- HEADER -->
+<header class="header">
+    
+    <div class="header-left">
+        <h1>TATA MOTORS</h1>
+        <span>Live Schedule Board</span>
+    </div>
+
+    <div class="header-center">
+        <div id="clock"></div>
+        <div id="date"></div>
+    </div>
+
+    <div class="header-right">
+        <form method="get">
+            <input type="date" name="date" value="{{ selected_date }}">
+            <button type="submit">View</button>
+        </form>
+    </div>
+</header>
+
+<!-- BOARD -->
+<section class="board">
+
+    <h2>Today's Schedule</h2>
+
+    {% if schedules %}
+    <table class="schedule-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Program</th>
+                <th>Room</th>
+                <th>Faculty & Progress</th>
+
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for s in schedules %}
+            <tr>
+                <td class="time-cell">
+                    {{ s.start_time.strftime("%I:%M %p") }}
+                    –
+                    {{ s.end_time.strftime("%I:%M %p") }}
+                </td>
+                <td class="program">{{ s.program_name }}</td>
+                <td class="room">{{ s.room_no }}</td>
+                <td class="faculty-cell"
+                data-start="{{ s.start_time }}"
+                data-end="{{ s.end_time }}">
+
+                <div class="faculty-name">{{ s.faculty_name }}</div>
+
+
+                <div class="progress-wrapper">
+                <div class="progress-bar">
+                <div class="progress-fill"></div>
+                </div>
+                <span class="progress-text">Yet to start</span>
+                </div>
+
+                </td>
+
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <div class="empty">No sessions scheduled for this date</div>
+    {% endif %}
+
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+
+    {% if session.get("role") == "ADMIN" %}
+        <a href="/admin" class="btn admin">Admin</a>
+    {% endif %}
+
+    <a href="/" class="btn">Live Board</a>
+
+    <a href="/weekly" class="btn">Weekly View</a>
+
+    <button class="btn" onclick="toggleFullscreen()">Fullscreen</button>
+
+</footer>
+
+
+
+
+<script src="/static/js/timeline.js"></script>
+
+</body>
+</html>

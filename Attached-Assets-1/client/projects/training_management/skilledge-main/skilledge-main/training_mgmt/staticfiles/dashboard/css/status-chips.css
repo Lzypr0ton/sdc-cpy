@@ -1,0 +1,51 @@
+.status-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 6px;
+    transition: all 0.2s ease;
+}
+
+.status-chip.scheduled {
+    background-color: #c8e6c9;
+    color: #1b5e20;
+}
+
+.status-chip.available {
+    background-color: #bbdefb;
+    color: #0d47a1;
+}
+
+.status-chip.conflict {
+    background-color: #ffe0b2;
+    color: #e65100;
+}
+
+.status-chip.leave {
+    background-color: #ffcdd2;
+    color: #b71c1c;
+}
+
+.program-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 6px;
+    margin-right: 8px;
+}
+
+.program-chip.calendar {
+    background-color: #e3f2fd;
+    color: #1565c0;
+}
+
+.program-chip.non-calendar {
+    background-color: #f5f5f5;
+    color: #424242;
+} 

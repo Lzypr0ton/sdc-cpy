@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Monthly MOR Uploads</h2>
+        <a href="{% url 'mor_upload' %}" class="btn btn-primary">Upload New MOR</a>
+    </div>
+    
+    {% if current_mor %}
+    <div class="alert alert-info">
+        Current MOR: {{ current_mor.month|date:"F Y" }} (Uploaded on {{ current_mor.upload_date|date:"d M Y" }})
+    </div>
+    {% endif %}
+    
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>File Name</th>
+                            <th>Upload Date</th>
+                            <th>Uploaded By</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mor in mor_uploads %}
+                        <tr>
+                            <td>{{ mor.month|date:"F Y" }}</td>
+                            <td>{{ mor.file_name }}</td>
+                            <td>{{ mor.upload_date|date:"d M Y H:i" }}</td>
+                            <td>{{ mor.uploaded_by.get_full_name|default:mor.uploaded_by.username }}</td>
+                            <td>
+                                {% if mor.is_current %}
+                                <span class="badge badge-success">Current</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center">No MOR uploads found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

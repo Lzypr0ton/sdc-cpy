@@ -1,0 +1,21 @@
+{
+  "name": "Training Management System",
+  "short_name": "TrainingMgmt",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#005fa3",
+  "theme_color": "#005fa3",
+  "description": "Offline-ready HR Training Management Dashboard",
+  "icons": [
+    {
+      "src": "/static/dashboard/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/dashboard/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+} 

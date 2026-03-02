@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin | Schedule Management</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="header">
+    <h1>Admin – Schedule Management</h1>
+</header>
+
+<div class="admin-container">
+
+    <form method="post" class="admin-form">
+        <h2>Add New Schedule</h2>
+
+        <label>Date</label>
+        <input type="date" name="schedule_date" required>
+
+        <label>Start Time</label>
+        <input type="time" name="start_time" required>
+
+        <label>End Time</label>
+        <input type="time" name="end_time" required>
+
+        <label>Program Name</label>
+        <input type="text" name="program_name" required>
+
+        <label>Room No</label>
+        <input type="text" name="room_no" required>
+
+        <label>Faculty Name</label>
+        <input type="text" name="faculty_name" required>
+
+        <button type="submit">Save Schedule</button>
+        <a href="/live-board" class="back-btn">← Back to Live Board</a>
+    </form>
+
+</div>
+
+</body>
+</html>

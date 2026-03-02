@@ -1,0 +1,21 @@
+{
+  "name": "HR Scheduling Calendar",
+  "short_name": "Scheduling",
+  "start_url": "/scheduling/",
+  "display": "standalone",
+  "background_color": "#1976d2",
+  "theme_color": "#1976d2",
+  "description": "Offline-ready HR Training Management Dashboard",
+  "icons": [
+    {
+      "src": "/static/Tata_Motors_Logo_Home.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/dashboard/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+} 

@@ -1,0 +1,17 @@
+<li class="nav-item">
+    <a class="nav-link" data-toggle="collapse" href="#morSubmenu" aria-expanded="false" aria-controls="morSubmenu">
+        <i class="fas fa-file-upload"></i>
+        <span class="menu-title">Current MOR</span>
+        <i class="menu-arrow"></i>
+    </a>
+    <div class="collapse" id="morSubmenu">
+        <ul class="nav flex-column sub-menu">
+            <li class="nav-item">
+                <a class="nav-link" href="{% url 'dashboard:mor_upload' %}">Upload MOR</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="{% url 'dashboard:mor_list' %}">View MOR History</a>
+            </li>
+        </ul>
+    </div>
+</li> 
