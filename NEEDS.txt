@@ -1,0 +1,19 @@
+
+Requirements on the target machine:
+
+Windows (your launcher is .bat)
+Node.js + npm installed
+Python 3 + pip installed (and on PATH)
+Internet on first run (for pip install)
+Full project folder copied with same structure
+Free ports: 9000, 9001, 9002, 9003
+Firewall allows inbound access to those ports (at least 9000)
+Run steps:
+
+Open terminal in project root (Attached-Assets-1)
+Run: RUN_SDC.bat
+Then LAN access link format:
+
+http://<that-machine-local-ip>:9000
+
+
